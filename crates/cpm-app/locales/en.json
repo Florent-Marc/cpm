@@ -648,5 +648,10 @@
   "Supprimer le brouillon": "Delete draft",
   "Brouillon récupéré · Exporter pour enregistrer une copie": "Draft recovered · Export to save a copy",
   "Sauvegarde automatique : {error}": "Automatic backup: {error}",
-  "Sauvegarde interrompue": "Backup interrupted"
+  "Sauvegarde interrompue": "Backup interrupted",
+  "Arbre de scène": "Scene tree",
+  "Rechercher une pièce ou section…": "Search parts or sections…",
+  "Volant": "Steering wheel",
+  "Sièges": "Seats",
+  "Collisions": "Collisions"
 }

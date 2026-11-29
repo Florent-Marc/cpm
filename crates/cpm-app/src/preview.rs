@@ -26,6 +26,9 @@ pub struct Preview {
     pub reload_requested: bool,
     variant_names: Vec<String>,
     pub selected: Option<usize>,
+    selected_part: Option<usize>,
+    tree_search: String,
+    hidden_sections: std::collections::BTreeSet<usize>,
     selection_changed: Option<Option<usize>>,
     geometry: Option<Arc<ObjMesh>>,
     path: String,
@@ -66,6 +69,9 @@ impl Preview {
             reload_requested: false,
             variant_names,
             selected: None,
+            selected_part: None,
+            tree_search: String::new(),
+            hidden_sections: Default::default(),
             selection_changed: None,
             geometry: None,
             path,
@@ -273,30 +279,45 @@ impl Preview {
                 ui.checkbox(&mut self.use_textures,crate::i18n::text("Afficher les textures"));
                 ui.checkbox(&mut self.show_collisions,crate::i18n::text(format!("Afficher les collisions ({})",self.collision_names.len()))).on_hover_text(crate::i18n::text(format!("Boîtes Shape… en fil de fer, visibles à travers le modèle. Les collisions générées automatiquement ne sont pas affichées.\n{}",self.collision_names.join("\n"))));
             });
-            if !self.parts.is_empty() {
-                egui::CollapsingHeader::new(format!("Pièces ({})",self.parts.len())).default_open(true).show(ui,|ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        if ui.button(crate::i18n::text("Tout afficher")).clicked(){for p in &mut self.parts{p.visible=true;}}
-                        if ui.button(crate::i18n::text("Tout masquer")).clicked(){for p in &mut self.parts{p.visible=false;}}
-                    });
-                    let mut isolate=None;
-                    egui::ScrollArea::vertical().id_salt("obj-parts").show(ui,|ui| {
-                        let mut groups:std::collections::BTreeMap<String,Vec<usize>>=std::collections::BTreeMap::new();
-                        for (index,part) in self.parts.iter().enumerate(){groups.entry(part.name.split_once('/').map(|(group,_)|group.to_owned()).unwrap_or_else(||crate::i18n::text("Modèle principal"))).or_default().push(index);}
-                        for (group,indices) in groups {
-                            egui::CollapsingHeader::new(group).default_open(true).show(ui,|ui|{
-                                for index in indices {
-                                    let part=&mut self.parts[index];
-                                    ui.push_id(index,|ui|{ui.horizontal(|ui|{
-                                        ui.checkbox(&mut part.visible,"");
-                                        if ui.add(egui::Button::selectable(part.section.is_some()&&self.selected==part.section,part.name.split_once('/').map(|(_,name)|name).unwrap_or(&part.name)).truncate()).on_hover_text(crate::i18n::text(&part.details)).clicked(){self.selected=part.section;self.selection_changed=Some(part.section);}
-                                        if ui.small_button(crate::i18n::text("Isoler")).clicked(){isolate=Some(index);}
-                                    });});
-                                }
-                            });
-                        }
-                    });
-                    if let Some(selected)=isolate {for (index,part) in self.parts.iter_mut().enumerate(){part.visible=index==selected;}}
+            ui.heading(crate::i18n::text("Arbre de scène"));
+            ui.add(egui::TextEdit::singleline(&mut self.tree_search).hint_text(crate::i18n::text("Rechercher une pièce ou section…")));
+            let search = self.tree_search.to_lowercase();
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(crate::i18n::text("Tout afficher")).clicked() { for part in &mut self.parts { part.visible = true; } self.hidden_sections.clear(); }
+                if ui.button(crate::i18n::text("Tout masquer")).clicked() { for part in &mut self.parts { part.visible = false; } self.hidden_sections.extend(0..self.document.sections().len()); }
+            });
+            let mut groups: std::collections::BTreeMap<&str, Vec<usize>> = std::collections::BTreeMap::new();
+            for (index, part) in self.parts.iter().enumerate() {
+                if !part.name.to_lowercase().contains(&search) { continue; }
+                let section = part.section.and_then(|i| self.document.sections().get(i)).map(|s| s.name.to_lowercase()).unwrap_or_default();
+                let group = if section.starts_with("wheel") { "Roues" } else if section.contains("steering") { "Volant" } else { "Modèle principal" };
+                groups.entry(group).or_default().push(index);
+            }
+            let mut isolate = None;
+            for (group, indices) in groups {
+                egui::CollapsingHeader::new(crate::i18n::text(group)).id_salt(group).default_open(true).show(ui, |ui| {
+                    for index in indices {
+                        let part = &mut self.parts[index];
+                        ui.push_id(("part", index), |ui| { ui.horizontal(|ui| {
+                            ui.checkbox(&mut part.visible, "");
+                            if ui.add(egui::Button::selectable(self.selected_part == Some(index), &part.name).truncate()).on_hover_text(&part.details).clicked() {
+                                self.selected_part = Some(index); self.selected = part.section; self.selection_changed = Some(part.section);
+                            }
+                            if ui.small_button(crate::i18n::text("Isoler")).clicked() { isolate = Some(index); }
+                        }); });
+                    }
+                });
+            }
+            if let Some(index) = isolate { for (i, part) in self.parts.iter_mut().enumerate() { part.visible = i == index; } }
+            for (group, prefix) in [("Sièges", "seat"), ("Collisions", "shape")] {
+                let sections: Vec<_> = self.document.sections().iter().enumerate().filter(|(_, s)| s.name.to_lowercase().contains(prefix) && s.name.to_lowercase().contains(&search)).map(|(i, s)| (i, s.name.clone())).collect();
+                if sections.is_empty() { continue; }
+                egui::CollapsingHeader::new(crate::i18n::text(group)).id_salt(group).default_open(true).show(ui, |ui| {
+                    for (index, name) in sections { ui.push_id(("section", index), |ui| { ui.horizontal(|ui| {
+                        let mut visible = !self.hidden_sections.contains(&index);
+                        if ui.checkbox(&mut visible, "").changed() { if visible { self.hidden_sections.remove(&index); if prefix == "shape" { self.show_collisions = true; } } else { self.hidden_sections.insert(index); } }
+                        if ui.selectable_label(self.selected == Some(index), name).clicked() { self.selected_part = None; self.selected = Some(index); self.selection_changed = Some(Some(index)); if prefix == "shape" { self.show_collisions = true; } }
+                    }); }); }
                 });
             }
             if !self.warnings.is_empty(){
@@ -340,35 +361,30 @@ impl Preview {
                     (&self.geometry, response.interact_pointer_pos())
                 {
                     let visible: Vec<_> = self.parts.iter().map(|p| p.visible).collect();
-                    if let Some(section) = picking::pick_wires(
-                        &self.collision_wires,
-                        View {
-                            yaw: self.yaw,
-                            pitch: self.pitch,
-                            zoom: self.zoom,
-                            pan: self.pan,
-                        },
-                        rect,
-                        pos,
-                    )
-                    .filter(|_| self.show_collisions)
-                    .or_else(|| {
-                        picking::pick(
-                            geometry,
-                            &visible,
-                            false,
-                            View {
-                                yaw: self.yaw,
-                                pitch: self.pitch,
-                                zoom: self.zoom,
-                                pan: self.pan,
-                            },
-                            rect,
-                            pos,
-                        )
-                    }) {
+                    let view = View {
+                        yaw: self.yaw,
+                        pitch: self.pitch,
+                        zoom: self.zoom,
+                        pan: self.pan,
+                    };
+                    let wires: Vec<_> = self
+                        .collision_wires
+                        .iter()
+                        .filter(|w| !self.hidden_sections.contains(&w.section))
+                        .cloned()
+                        .collect();
+                    if let Some(section) = picking::pick_wires(&wires, view, rect, pos)
+                        .filter(|_| self.show_collisions)
+                    {
+                        self.selected_part = None;
                         self.selected = section;
                         self.selection_changed = Some(section);
+                    } else if let Some(index) =
+                        picking::pick_part(geometry, &visible, view, rect, pos)
+                    {
+                        self.selected_part = Some(index);
+                        self.selected = geometry.parts[index].section;
+                        self.selection_changed = Some(self.selected);
                     }
                 }
             }
@@ -384,6 +400,7 @@ impl Preview {
                 let textures = self.use_textures;
                 let collisions = false;
                 let selected = self.selected;
+                let selected_part = self.selected_part;
                 let aspect = rect.width() / rect.height();
                 let callback = egui_glow::CallbackFn::new(move |_info, painter| {
                     mesh.paint(
@@ -395,6 +412,7 @@ impl Preview {
                             use_textures: textures,
                             show_collisions: collisions,
                             selected,
+                            selected_part,
                         },
                     );
                 });
@@ -409,6 +427,37 @@ impl Preview {
                         .draw(ui, geometry, &self.document, self.selected, view, rect)
                 {
                     self.edits.push(edit);
+                }
+            }
+            if let Some(geometry) = &self.geometry {
+                for (index, section) in
+                    self.document
+                        .sections()
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, s)| {
+                            s.name.to_ascii_lowercase().contains("seat")
+                                && !self.hidden_sections.contains(i)
+                        })
+                {
+                    if let Some(position) = section_position(&self.document, index) {
+                        let point =
+                            picking::project(geometry.normalize_point(position), view, rect).0;
+                        let color = if self.selected == Some(index) {
+                            egui::Color32::YELLOW
+                        } else {
+                            egui::Color32::LIGHT_BLUE
+                        };
+                        let painter = ui.painter().with_clip_rect(rect);
+                        painter.circle_stroke(point, 6.0, egui::Stroke::new(2.0, color));
+                        painter.text(
+                            point + egui::vec2(8.0, 0.0),
+                            egui::Align2::LEFT_CENTER,
+                            &section.name,
+                            egui::FontId::proportional(12.0),
+                            color,
+                        );
+                    }
                 }
             }
             if self.show_collisions {
@@ -431,7 +480,11 @@ impl Preview {
                         self.collision_wires = geometry.preview_collisions(document);
                         self.collision_source = document.source().into();
                     }
-                    for wire in &self.collision_wires {
+                    for wire in self
+                        .collision_wires
+                        .iter()
+                        .filter(|w| !self.hidden_sections.contains(&w.section))
+                    {
                         let color = if self.selected == Some(wire.section) {
                             egui::Color32::from_rgb(255, 166, 26)
                         } else {
@@ -453,6 +506,26 @@ impl Preview {
     }
 }
 
+fn section_position(document: &cpm_core::Document, section: usize) -> Option<[f64; 3]> {
+    let vector = |section, key| -> Option<[f64; 3]> {
+        let value = &document
+            .properties()
+            .iter()
+            .find(|p| p.section == section && p.key == key)?
+            .value;
+        let values: Vec<f64> = value
+            .split_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .ok()?;
+        (values.len() == 3 && values.iter().all(|x| x.is_finite()))
+            .then(|| [values[0], values[1], values[2]])
+    };
+    let pos = vector(Some(section), "Position")?;
+    let scale = vector(None, "ScaleModifier").unwrap_or([1.0; 3]);
+    Some([pos[0] * scale[0], pos[2] * scale[1], -pos[1] * scale[2]])
+}
+
 struct PartVisibility {
     section: Option<usize>,
     name: String,
@@ -471,6 +544,7 @@ struct DrawOptions {
     use_textures: bool,
     show_collisions: bool,
     selected: Option<usize>,
+    selected_part: Option<usize>,
 }
 struct DrawBatch {
     section: Option<usize>,
@@ -674,6 +748,7 @@ impl GpuMesh {
             use_textures,
             show_collisions,
             selected,
+            selected_part,
         } = options;
         unsafe {
             gl.enable(glow::DEPTH_TEST);
@@ -718,7 +793,8 @@ impl GpuMesh {
                         gl,
                         batch,
                         use_textures,
-                        selected.is_some() && batch.section == selected,
+                        (selected.is_some() && batch.section == selected)
+                            || selected_part == Some(batch.part),
                     );
                 }
             }
@@ -736,7 +812,8 @@ impl GpuMesh {
                     gl,
                     batch,
                     use_textures,
-                    selected.is_some() && batch.section == selected,
+                    (selected.is_some() && batch.section == selected)
+                        || selected_part == Some(batch.part),
                 );
             }
             if show_collisions {
@@ -972,6 +1049,24 @@ mod window_tests {
             egui::epaint::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
             _ => None,
         }
+    }
+    #[test]
+    fn scene_search_retains_only_matching_parts_and_selects_main_geometry() {
+        let ctx = egui::Context::default();
+        let mut preview = fixture(&ctx);
+        preview.parts[42].section = None;
+        preview.tree_search = "Piece_42".into();
+        frame(&mut preview, &ctx, vec![]);
+        let shapes = frame(&mut preview, &ctx, vec![]);
+        assert!(shapes.iter().all(|s| find(&s.shape, "Piece_41").is_none()));
+        let pos = shapes.iter().rev().find_map(|s| find(&s.shape, "Piece_42")).unwrap();
+        frame(&mut preview, &ctx, vec![egui::Event::PointerMoved(pos)]);
+        frame(&mut preview, &ctx, vec![pointer(pos, true)]);
+        frame(&mut preview, &ctx, vec![pointer(pos, false)]);
+        assert_eq!(preview.selected_part, Some(42));
+        assert_eq!(preview.take_selection(), Some(None));
+        preview.tree_search.clear();
+        assert!(preview.parts[42].visible);
     }
     #[test]
     fn reattachment_preserves_camera_visibility_and_full_height_canvas() {

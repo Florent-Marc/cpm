@@ -58,6 +58,7 @@ pub(super) fn pick_wires(
     }
     section
 }
+#[cfg(test)]
 pub(super) fn pick(
     mesh: &ObjMesh,
     visible: &[bool],
@@ -86,15 +87,23 @@ pub(super) fn pick(
             return section;
         }
     }
+    pick_part(mesh, visible, view, rect, point).map(|i| mesh.parts[i].section)
+}
+pub(super) fn pick_part(
+    mesh: &ObjMesh,
+    visible: &[bool],
+    view: View,
+    rect: Rect,
+    point: Pos2,
+) -> Option<usize> {
     let mut closest = f32::NEG_INFINITY;
-    let mut section = None;
+    let mut selected = None;
     for (index, part) in mesh
         .parts
         .iter()
         .enumerate()
         .filter(|(i, _)| visible.get(*i) == Some(&true))
     {
-        let _ = index;
         for batch in &part.batches {
             for vertices in mesh.vertices[batch.first..batch.first + batch.count]
                 .as_chunks::<3>()
@@ -110,13 +119,13 @@ pub(super) fn pick(
                     let depth = (0..3).map(|i| weights[i] * projected[i].1).sum();
                     if depth > closest {
                         closest = depth;
-                        section = Some(part.section);
+                        selected = Some(index);
                     }
                 }
             }
         }
     }
-    section
+    selected
 }
 #[cfg(test)]
 mod tests {

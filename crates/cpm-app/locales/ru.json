@@ -648,5 +648,10 @@
   "Supprimer le brouillon": "Удалить черновик",
   "Brouillon récupéré · Exporter pour enregistrer une copie": "Черновик восстановлен · Экспортируйте для сохранения копии",
   "Sauvegarde automatique : {error}": "Автоматическое сохранение: {error}",
-  "Sauvegarde interrompue": "Сохранение прервано"
+  "Sauvegarde interrompue": "Сохранение прервано",
+  "Arbre de scène": "Дерево сцены",
+  "Rechercher une pièce ou section…": "Поиск деталей или секций…",
+  "Volant": "Руль",
+  "Sièges": "Сиденья",
+  "Collisions": "Коллизии"
 }

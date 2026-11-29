@@ -648,5 +648,10 @@
   "Supprimer le brouillon": "Supprimer le brouillon",
   "Brouillon récupéré · Exporter pour enregistrer une copie": "Brouillon récupéré · Exporter pour enregistrer une copie",
   "Sauvegarde automatique : {error}": "Sauvegarde automatique : {error}",
-  "Sauvegarde interrompue": "Sauvegarde interrompue"
+  "Sauvegarde interrompue": "Sauvegarde interrompue",
+  "Arbre de scène": "Arbre de scène",
+  "Rechercher une pièce ou section…": "Rechercher une pièce ou section…",
+  "Volant": "Volant",
+  "Sièges": "Sièges",
+  "Collisions": "Collisions"
 }
