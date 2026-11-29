@@ -126,6 +126,7 @@ pub(crate) fn assemble(request: &ObjRequest) -> Result<ObjMesh, String> {
         )?;
     }
     steering(&mut scene, &request.document, vehicle_scale);
+    light_materials(&mut scene, request);
     collision_boxes(&mut scene, &request.document, vehicle_scale);
     let mut cache: BTreeMap<PathBuf, Arc<ObjMesh>> = BTreeMap::new();
     for (section, name) in wheels.iter().take(64) {
@@ -266,6 +267,7 @@ pub(crate) fn assemble(request: &ObjRequest) -> Result<ObjMesh, String> {
                             first: b.first + offset,
                             count: b.count,
                             material: b.material.map(|i| i + material_offset),
+                            light_material: None,
                             has_uv: b.has_uv,
                         })
                         .collect(),
@@ -343,6 +345,215 @@ pub(crate) fn assemble(request: &ObjRequest) -> Result<ObjMesh, String> {
     scene.warnings.sort();
     scene.warnings.dedup();
     Ok(scene)
+}
+
+/// Adds the first configured texture state of each MultiLight part to the static preview.
+fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
+    let mut targets = BTreeMap::<String, Vec<usize>>::new();
+    let mut warnings = Vec::new();
+    if request
+        .path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("gltf"))
+    {
+        if request.document.sections().iter().any(|section| {
+            section.parent.is_none() && section.name.to_ascii_lowercase().starts_with("multilight")
+        }) {
+            scene.warnings.push(
+                "Lumières : les textures d’état MultiLight nécessitent un modèle OBJ/MTL".into(),
+            );
+        }
+        return;
+    }
+    for (section, info) in request
+        .document
+        .sections()
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            s.parent.is_none() && s.name.to_ascii_lowercase().starts_with("multilight")
+        })
+    {
+        let Some(part_name) = value(&request.document, Some(section), "PartName") else {
+            warnings.push(format!(
+                "{} : PartName absent, lumière non affichée",
+                info.name
+            ));
+            continue;
+        };
+        let Some(part) = scene
+            .parts
+            .iter()
+            .position(|part| part.name.eq_ignore_ascii_case(&part_name))
+        else {
+            warnings.push(format!(
+                "{} : pièce OBJ absente ou ambiguë : {part_name}",
+                info.name
+            ));
+            continue;
+        };
+        let texture = request
+            .document
+            .sections()
+            .iter()
+            .enumerate()
+            .find_map(|(light, child)| {
+                (child.parent == Some(section)
+                    && child.name.to_ascii_lowercase().starts_with("lightobject"))
+                .then(|| value(&request.document, Some(light), "Textures"))
+                .flatten()
+            })
+            .and_then(|value| {
+                value
+                    .split(|c: char| c.is_whitespace() || c == ',')
+                    .map(|name| name.trim_matches('"'))
+                    .find(|name| !name.is_empty())
+                    .map(str::to_owned)
+            });
+        let Some(texture) = texture else {
+            warnings.push(format!("{} : texture d’état allumé absente", info.name));
+            continue;
+        };
+        if !targets.contains_key(&texture) && targets.len() >= 16 {
+            warnings.push("Lumières : aperçu limité à 16 textures d’état".into());
+            continue;
+        }
+        targets.entry(texture).or_default().push(part);
+    }
+
+    for (variant, parts) in targets {
+        let source = match request
+            .clone()
+            .with_texture_variant(variant.clone())
+            .load_geometry()
+        {
+            Ok(source) => source,
+            Err(error) => {
+                warnings.push(format!(
+                    "Lumières : texture {variant} non affichée : {error}"
+                ));
+                continue;
+            }
+        };
+        for part_index in parts {
+            let part_name = scene.parts[part_index].name.clone();
+            let Some(source_part) = source
+                .parts
+                .iter()
+                .find(|part| part.name.eq_ignore_ascii_case(&part_name))
+            else {
+                warnings.push(format!(
+                    "Lumière {part_name} : pièce absente du modèle avec la texture {variant}"
+                ));
+                continue;
+            };
+            if source_part.batches.len() != scene.parts[part_index].batches.len()
+                || source_part
+                    .batches
+                    .iter()
+                    .zip(&scene.parts[part_index].batches)
+                    .any(|(a, b)| a.first != b.first || a.count != b.count)
+            {
+                warnings.push(format!(
+                    "Lumière {part_name} : géométrie incohérente avec la texture {variant}"
+                ));
+                continue;
+            }
+            if scene.parts[part_index]
+                .batches
+                .iter()
+                .any(|batch| batch.light_material.is_some())
+            {
+                warnings.push(format!(
+                    "Lumière {part_name} : plusieurs états statiques sur la même pièce, seul le premier est affiché"
+                ));
+                continue;
+            }
+            let mut applied = false;
+            for (source_batch, target_batch) in source_part
+                .batches
+                .iter()
+                .zip(&mut scene.parts[part_index].batches)
+            {
+                let Some(material) = source_batch
+                    .material
+                    .and_then(|index| source.materials.get(index))
+                else {
+                    continue;
+                };
+                let base_material = target_batch
+                    .material
+                    .and_then(|index| scene.materials.get(index));
+                let base_texture = base_material
+                    .and_then(|base| base.texture)
+                    .and_then(|index| scene.textures.get(index))
+                    .filter(|_| target_batch.has_uv)
+                    .map(|texture| &texture.path);
+                let source_texture = source_batch
+                    .has_uv
+                    .then(|| {
+                        material
+                            .texture
+                            .and_then(|index| source.textures.get(index))
+                            .map(|texture| &texture.path)
+                    })
+                    .flatten();
+                if base_material.is_some_and(|base| {
+                    base.diffuse == material.diffuse && base_texture == source_texture
+                }) {
+                    continue;
+                }
+                let texture_index = match target_batch
+                    .has_uv
+                    .then(|| {
+                        material
+                            .texture
+                            .and_then(|index| source.textures.get(index))
+                    })
+                    .flatten()
+                {
+                    Some(texture) => {
+                        if let Some(index) = scene
+                            .textures
+                            .iter()
+                            .position(|item| item.path == texture.path)
+                        {
+                            Some(index)
+                        } else {
+                            let used = scene
+                                .textures
+                                .iter()
+                                .map(|item| item.rgba.len())
+                                .sum::<usize>();
+                            if used + texture.rgba.len() > 256 * 1024 * 1024 {
+                                warnings.push(format!(
+                                    "Lumière {part_name} : limite de textures atteinte"
+                                ));
+                                break;
+                            }
+                            scene.textures.push(texture.clone());
+                            Some(scene.textures.len() - 1)
+                        }
+                    }
+                    None => None,
+                };
+                let index = scene.materials.len();
+                scene.materials.push(ObjMaterial {
+                    name: format!("Lumière {variant}/{}", material.name),
+                    diffuse: material.diffuse,
+                    texture: texture_index,
+                });
+                target_batch.light_material = Some(index);
+                applied = true;
+            }
+            if !applied {
+                warnings.push(format!(
+                    "Lumière {part_name} : texture {variant} absente ou identique à l’état normal"
+                ));
+            }
+        }
+    }
+    scene.warnings.extend(warnings);
 }
 
 // DynamX reads quaternion configuration as w x y z; rotate() uses x y z w.

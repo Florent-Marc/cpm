@@ -348,6 +348,7 @@ fn visit(
                     first,
                     count: output.vertices.len() - first,
                     material: primitive.material().index(),
+                    light_material: None,
                     has_uv: uvs.is_some(),
                 });
             }

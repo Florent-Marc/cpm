@@ -42,6 +42,8 @@ pub struct Preview {
     parts: Vec<PartVisibility>,
     warnings: Vec<String>,
     use_textures: bool,
+    show_lights: bool,
+    has_lights: bool,
     show_collisions: bool,
     collision_names: Vec<String>,
     yaw: f32,
@@ -88,6 +90,8 @@ impl Preview {
             parts: Vec::new(),
             warnings: Vec::new(),
             use_textures: true,
+            show_lights: true,
+            has_lights: false,
             show_collisions: false,
             collision_names: Vec::new(),
             yaw: -0.6,
@@ -191,6 +195,11 @@ impl Preview {
                         self.collision_names =
                             mesh.collisions.iter().map(|c| c.name.clone()).collect();
                         self.warnings = mesh.warnings.clone();
+                        self.has_lights = mesh
+                            .parts
+                            .iter()
+                            .flat_map(|part| &part.batches)
+                            .any(|batch| batch.light_material.is_some());
                         let gl = gl.ok_or("Le moteur OpenGL de l’aperçu n’est pas disponible")?;
                         let gpu = GpuMesh::new(gl.clone(), &mesh)?;
                         self.collision_source.clear();
@@ -300,6 +309,12 @@ impl Preview {
             }
             ui.vertical(|ui| {
                 ui.checkbox(&mut self.use_textures,crate::i18n::text("Afficher les textures"));
+                if self.has_lights {
+                    ui.checkbox(
+                        &mut self.show_lights,
+                        crate::i18n::text("Afficher les textures des lumières allumées"),
+                    );
+                }
                 ui.checkbox(&mut self.show_collisions,crate::i18n::text(format!("Afficher les collisions ({})",self.collision_names.len()))).on_hover_text(crate::i18n::text(format!("Boîtes Shape… en fil de fer, visibles à travers le modèle. Les collisions générées automatiquement ne sont pas affichées.\n{}",self.collision_names.join("\n"))));
             });
             ui.heading(crate::i18n::text("Arbre de scène"));
@@ -457,6 +472,7 @@ impl Preview {
                 let mesh = mesh.clone();
                 let visible: Vec<_> = self.parts.iter().map(|p| p.visible).collect();
                 let textures = self.use_textures;
+                let show_lights = self.show_lights;
                 let collisions = false;
                 let selected = self.selected;
                 let selected_part = self.selected_part;
@@ -482,6 +498,7 @@ impl Preview {
                         &visible,
                         DrawOptions {
                             use_textures: textures,
+                            show_lights,
                             show_collisions: collisions,
                             selected,
                             selected_part,
@@ -655,10 +672,17 @@ struct View {
 #[derive(Clone)]
 struct DrawOptions<'a> {
     use_textures: bool,
+    show_lights: bool,
     show_collisions: bool,
     selected: Option<usize>,
     selected_part: Option<usize>,
     translations: &'a std::collections::BTreeMap<usize, [f32; 3]>,
+}
+#[derive(Clone, Copy)]
+struct DrawMaterial {
+    color: [f32; 4],
+    texture: Option<usize>,
+    transparent: bool,
 }
 struct DrawBatch {
     section: Option<usize>,
@@ -668,6 +692,7 @@ struct DrawBatch {
     color: [f32; 4],
     texture: Option<usize>,
     transparent: bool,
+    light_material: Option<DrawMaterial>,
     center: [f32; 3],
 }
 struct UniformLocations {
@@ -790,6 +815,7 @@ impl GpuMesh {
                     color: [0.25, 1.0, 0.35, 1.0],
                     texture: None,
                     transparent: false,
+                    light_material: None,
                     center: [0.0; 3],
                 });
                 first += wire.vertices.len();
@@ -865,6 +891,18 @@ impl GpuMesh {
                         color,
                         texture,
                         transparent,
+                        light_material: batch
+                            .light_material
+                            .and_then(|i| mesh.materials.get(i))
+                            .map(|material| DrawMaterial {
+                                color: material.diffuse,
+                                texture: material.texture.filter(|_| batch.has_uv),
+                                transparent: material.diffuse[3] < 0.999
+                                    || batch.has_uv
+                                        && material.texture.is_some_and(|i| {
+                                            mesh.textures.get(i).is_some_and(|t| t.has_alpha)
+                                        }),
+                            }),
                         center,
                     });
                 }
@@ -882,6 +920,7 @@ impl GpuMesh {
     ) {
         let DrawOptions {
             use_textures,
+            show_lights,
             show_collisions,
             selected,
             selected_part,
@@ -912,13 +951,21 @@ impl GpuMesh {
                 if !visible.get(batch.part).copied().unwrap_or(false) {
                     continue;
                 }
-                if batch.color[3] < 0.999 || (use_textures && batch.transparent) {
+                let material = if show_lights {
+                    batch.light_material
+                } else {
+                    None
+                };
+                let alpha = material.map(|m| m.color[3]).unwrap_or(batch.color[3]);
+                let is_transparent = material.map(|m| m.transparent).unwrap_or(batch.transparent);
+                if alpha < 0.999 || (use_textures && is_transparent) {
                     transparent.push(batch);
                 } else {
                     self.draw(
                         gl,
                         batch,
                         use_textures,
+                        show_lights,
                         (selected.is_some() && batch.section == selected)
                             || selected_part == Some(batch.part),
                         batch
@@ -953,6 +1000,7 @@ impl GpuMesh {
                     gl,
                     batch,
                     use_textures,
+                    show_lights,
                     (selected.is_some() && batch.section == selected)
                         || selected_part == Some(batch.part),
                     batch
@@ -992,6 +1040,7 @@ impl GpuMesh {
         gl: &glow::Context,
         batch: &DrawBatch,
         use_textures: bool,
+        show_lights: bool,
         selected: bool,
         translation: [f32; 3],
     ) {
@@ -1002,8 +1051,15 @@ impl GpuMesh {
                 translation[1],
                 translation[2],
             );
-            let texture = batch
-                .texture
+            let material = if show_lights {
+                batch.light_material
+            } else {
+                None
+            };
+            let color = material.map(|m| m.color).unwrap_or(batch.color);
+            let texture = material
+                .map(|m| m.texture)
+                .unwrap_or(batch.texture)
                 .filter(|_| use_textures)
                 .map(|i| self.textures[i]);
             gl.bind_texture(glow::TEXTURE_2D, texture);
@@ -1013,10 +1069,10 @@ impl GpuMesh {
             );
             gl.uniform_4_f32(
                 self.uniforms.color.as_ref(),
-                if selected { 1.0 } else { batch.color[0] },
-                if selected { 0.65 } else { batch.color[1] },
-                if selected { 0.1 } else { batch.color[2] },
-                batch.color[3],
+                if selected { 1.0 } else { color[0] },
+                if selected { 0.65 } else { color[1] },
+                if selected { 0.1 } else { color[2] },
+                color[3],
             );
             gl.draw_arrays(glow::TRIANGLES, batch.first, batch.count);
         }

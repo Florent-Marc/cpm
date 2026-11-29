@@ -15,6 +15,7 @@ pub struct ObjRequest {
     pub(crate) document: Document,
     pub(crate) overrides: std::collections::BTreeMap<PathBuf, Document>,
     pub(crate) directory: PathBuf,
+    texture_variant: Option<String>,
 }
 impl ObjRequest {
     /// Résout le Model racine, jamais un modèle arbitraire dans un autre pack.
@@ -103,6 +104,7 @@ impl ObjRequest {
                     document: document.clone(),
                     overrides: Default::default(),
                     directory,
+                    texture_variant: None,
                 });
             }
         }
@@ -181,6 +183,10 @@ impl ObjRequest {
         };
         self
     }
+    pub(crate) fn with_texture_variant(mut self, variant: String) -> Self {
+        self.texture_variant = Some(variant);
+        self
+    }
     pub fn load(&self) -> Result<ObjMesh, String> {
         crate::scene::assemble(self)
     }
@@ -233,6 +239,8 @@ pub struct ObjBatch {
     pub first: usize,
     pub count: usize,
     pub material: Option<usize>,
+    /// Optional material override for the configured lit state.
+    pub light_material: Option<usize>,
     pub has_uv: bool,
 }
 #[derive(Clone)]
@@ -313,12 +321,20 @@ impl ObjMesh {
                         return Err("Limite de matériaux atteinte (16 Mio)".into());
                     }
                     mtl_budget.set(used);
-                    let names = request.variant_names();
-                    let selected = names
-                        .get(request.variant)
-                        .map(String::as_str)
-                        .unwrap_or("Default");
-                    let bytes = variant_mtl(&bytes, selected, &names)?;
+                    let mut names = request.variant_names();
+                    let selected = request
+                        .texture_variant
+                        .as_deref()
+                        .or_else(|| names.get(request.variant).map(String::as_str))
+                        .unwrap_or("Default")
+                        .to_owned();
+                    if !names
+                        .iter()
+                        .any(|name| name.eq_ignore_ascii_case(&selected))
+                    {
+                        names.push(selected.clone());
+                    }
+                    let bytes = variant_mtl(&bytes, &selected, &names)?;
                     let (mut materials, map) =
                         tobj::load_mtl_buf(&mut Cursor::new(bytes)).map_err(|e| e.to_string())?;
                     for material in &mut materials {
@@ -410,7 +426,7 @@ impl ObjMesh {
                 texture,
             });
         }
-        if let Some(request) = request {
+        if let Some(request) = request.filter(|request| request.texture_variant.is_none()) {
             let names = request.variant_names();
             if let (Some(base), Some(selected)) = (names.first(), names.get(request.variant)) {
                 let base_index = converted_materials
@@ -530,6 +546,7 @@ impl ObjMesh {
                     first: vertices.len(),
                     count: 3,
                     material: model.mesh.material_id,
+                    light_material: None,
                     has_uv,
                 });
             }

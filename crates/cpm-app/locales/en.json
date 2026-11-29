@@ -18,6 +18,7 @@
   "Afficher aussi les paramètres facultatifs ayant une valeur par défaut": "Also show optional parameters with a default value",
   "Afficher les collisions ({})": "Show collisions ({})",
   "Afficher les textures": "Show textures",
+  "Afficher les textures des lumières allumées": "Show lit-light textures",
   "Aide": "Help",
   "Ajouter": "Add",
   "Ajouter des textures…": "Add textures…",
