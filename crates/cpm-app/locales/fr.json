@@ -687,5 +687,9 @@
   "Afficher les rapports de boîte": "Afficher les rapports de boîte",
   "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.": "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.",
   "Absent ou invalide": "Absent ou invalide",
-  "RPMRange absent ou invalide": "RPMRange absent ou invalide"
+  "RPMRange absent ou invalide": "RPMRange absent ou invalide",
+  "À l’instant": "À l’instant",
+  "Il y a {} min": "Il y a {} min",
+  "Il y a {} h": "Il y a {} h",
+  "Il y a {} jour(s)": "Il y a {} jour(s)"
 }

@@ -1,6 +1,6 @@
 # Outils d’édition du pack
 
-Cette branche contient dix améliorations, chacune dans son propre commit. Elles ne modifient les fichiers source qu’à travers un export explicite. Les packs RAR restent exportables en dossier, ZIP ou DNXPACK.
+Les principales améliorations sont séparées en commits. Elles ne modifient les fichiers source qu’à travers un export explicite. Les packs RAR restent exportables en dossier, ZIP ou DNXPACK.
 
 | Commande | Utilisation |
 | --- | --- |
@@ -28,7 +28,7 @@ Une valeur numérique incomplète peut être conservée pendant la frappe, mais 
 
 La recherche utilise les documents en mémoire et lit les autres configurations en arrière-plan, après une pause de saisie de 300 ms. Elle affiche au maximum 500 résultats. Relancer la requête pour actualiser les résultats après d’autres modifications.
 
-Le diagnostic est un instantané en lecture seule du pack et des documents en mémoire. Il vérifie les erreurs et avertissements du catalogue, les ressources Model et les références DefaultEngine, DefaultSounds et AttachedWheel. Une référence dans le pack doit désigner une configuration unique ; un autre pack non chargé est signalé en avertissement, car sa présence dans le jeu ne peut pas être vérifiée. Ce contrôle n’est pas un validateur exhaustif des ressources audio, des addons, des variantes ou de Minecraft.
+Le diagnostic est un instantané en lecture seule du pack et des documents en mémoire. Il vérifie les erreurs et avertissements du catalogue, les ressources Model et Sound, ainsi que les références DefaultEngine, DefaultSounds et AttachedWheel. Une référence dans le pack doit désigner une configuration unique ; un autre pack non chargé est signalé en avertissement, car sa présence dans le jeu ne peut pas être vérifiée. Les références Sound sans extension sont résolues vers les fichiers .ogg de assets/dynamxmod/sounds ; les espaces de noms explicites sont acceptés. Les ressources de Minecraft ou d’un autre espace de noms absent sont signalées en avertissement. Ce contrôle ne couvre pas tous les sons des addons, les événements sounds.json ni les ressources Minecraft externes.
 
 Les erreurs doivent être corrigées avant de continuer vers l’export. Les avertissements permettent de continuer. La vérification déjà présente dans le moteur d’export reste active. Le diagnostic ne charge pas la géométrie ni toutes les images d’un pack.
 
@@ -78,3 +78,30 @@ Le déplacement nécessite une Position explicite valide. Un volant placé autom
 Dans le diagnostic lancé par **File → Exporter**, **Corriger** ferme la fenêtre et rejoint la première erreur (ou le premier avertissement) dans la configuration. Une ligne du diagnostic rejoint toujours directement le problème choisi. Relancer l’export après correction.
 
 Si des erreurs de configuration subsistent, **Forcer l’export** ouvre les options d’export sans exiger leur correction. La fenêtre rappelle que le pack peut ne pas fonctionner en jeu. Ce choix s’applique uniquement à cet export ; un nouvel export repart du diagnostic normal. Le nom de sortie, les chemins, les limites de lecture et l’autorisation explicite de remplacement restent contrôlés. Une métadonnée illisible ou une opération de fichier impossible peut donc encore empêcher l’export. Sans erreur, **Continuer vers l’export** conserve le parcours normal. La publication OpenMPS garde sa validation obligatoire.
+
+
+## Récupération automatique des brouillons
+
+Lorsqu’un pack ou fichier est modifié, CPM prépare une sauvegarde en arrière-plan, au plus une fois toutes les 30 secondes. Le dossier `recovery/`, à côté du programme, conserve trois sauvegardes complètes par source. Pour les packs, les configurations en mémoire, les ajouts/suppressions et les ressources importées sont inclus. Les configurations et métadonnées sont conservées telles quelles, même si elles ne sont pas encore valides pour l’export. Une sauvegarde inachevée n’apparaît pas dans la liste.
+
+Au lancement, les brouillons qui n’ont pas été exportés sont proposés. **Outils → Brouillons récupérables** permet aussi de retrouver ou supprimer les sauvegardes. Récupérer un pack ouvre une nouvelle copie de travail ; utiliser **Exporter** pour la conserver à l’emplacement voulu. Le pack d’origine n’est pas remplacé. Un fichier isolé conserve sa configuration ; les ressources externes ne sont incluses que pour les packs complets. Les sauvegardes déjà exportées restent disponibles dans la liste sans provoquer de proposition au démarrage.
+
+Le dossier du programme doit être accessible en écriture. Une erreur de sauvegarde apparaît dans la barre d’état. Les dernières modifications depuis la sauvegarde terminée peuvent être perdues en cas d’arrêt brutal. Les gros packs sont copiés en entier, ce qui nécessite de l’espace disque.
+
+## Arbre de scène et création de collisions
+
+L’aperçu regroupe les pièces du modèle, les roues, le volant, les sièges et les sections Shape. La recherche filtre les noms ; chaque élément affichable possède un contrôle de visibilité. Les sièges sont représentés par un repère à leur Position. Les options d’affichage ne modifient pas le pack.
+
+Choisir une pièce dans l’arbre ou par clic sur le modèle, puis **Créer une collision sur la pièce**. CPM ajoute une section Shape unique avec Type, Position et Scale calculés d’après les limites de la géométrie affichée, en tenant compte de ScaleModifier. La boîte est alignée sur les axes ; elle ne suit pas la forme exacte d’une pièce complexe. Les poignées permettent ensuite de l’ajuster. Ctrl+Z annule la création en une opération.
+
+## Courbe moteur et rapports de boîte
+
+Dans une configuration moteur, **Courbe moteur** ouvre les points RPMPower sur un graphique RPM/ratio. Déplacer les points ou saisir les valeurs numériques, puis **Appliquer**. Les RPM doivent croître, le ratio doit rester entre 0 et 1, et le dernier point doit atteindre MaxRPM. Les autres paramètres et commentaires restent conservés. Ctrl+Z annule l’application.
+
+**Afficher les rapports de boîte** ajoute les Gear_N sous le graphique, triés par numéro. Leurs barres utilisent le même axe RPM et leurs valeurs RPMRange. Cliquer sur une barre met cette plage en évidence sur la courbe ; la plage SpeedRange en km/h est indiquée au survol et dans le récapitulatif du rapport sélectionné. La marche arrière garde ses vitesses négatives. Les rapports incomplets sont signalés et restent éditables dans les propriétés ; le graphique ne simule pas le changement automatique de vitesse et ne modifie pas les Gear_N.
+
+## Écoute des sons
+
+**Outils → Sons du pack** (également disponible dans les configurations de sons) liste les références Sound et les fichiers audio du pack. **Écouter**, **Pause**, **Reprendre** et **Arrêter** contrôlent la lecture. Volume et hauteur/vitesse sont des réglages d’écoute ; la boucle s’applique au prochain lancement. Fermer la fenêtre arrête le son.
+
+Les références absentes apparaissent en rouge ; **Configuration** rejoint leur section. **Actualiser** relit les documents en mémoire après une correction. Le lecteur peut écouter OGG/Vorbis, WAV, MP3 et FLAC, mais les sons DynamX doivent rester en .ogg. Les fichiers sont lus depuis le dossier ou l’archive du pack (limite de 64 Mio par son), sans extraction permanente. Il s’agit d’une écoute de fichiers, sans mélange automatique des plages RPM du moteur.

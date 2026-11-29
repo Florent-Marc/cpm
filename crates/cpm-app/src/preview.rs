@@ -98,6 +98,12 @@ impl Preview {
     pub fn take_edits(&mut self) -> Vec<GizmoEdit> {
         std::mem::take(&mut self.edits)
     }
+    pub fn select_section(&mut self, section: Option<usize>) {
+        if self.selected != section {
+            self.selected_part = None;
+        }
+        self.selected = section;
+    }
     pub fn take_selection(&mut self) -> Option<Option<usize>> {
         self.selection_changed.take()
     }
@@ -146,6 +152,10 @@ impl Preview {
                             .iter()
                             .map(|p| (p.name.clone(), p.visible))
                             .collect();
+                        let selected_name = self
+                            .selected_part
+                            .and_then(|i| self.parts.get(i))
+                            .map(|p| p.name.clone());
                         self.parts = mesh
                             .parts
                             .iter()
@@ -171,6 +181,8 @@ impl Preview {
                                 }
                             })
                             .collect();
+                        self.selected_part = selected_name
+                            .and_then(|name| self.parts.iter().position(|p| p.name == name));
                         self.collision_names =
                             mesh.collisions.iter().map(|c| c.name.clone()).collect();
                         self.warnings = mesh.warnings.clone();
@@ -305,7 +317,7 @@ impl Preview {
                         let part = &mut self.parts[index];
                         ui.push_id(("part", index), |ui| { ui.horizontal(|ui| {
                             ui.checkbox(&mut part.visible, "");
-                            if ui.add(egui::Button::selectable(self.selected_part == Some(index), &part.name).truncate()).on_hover_text(&part.details).clicked() {
+                            if ui.add(egui::Button::selectable(self.selected_part == Some(index), &part.name).truncate()).on_hover_text(crate::i18n::text(&part.details)).clicked() {
                                 self.selected_part = Some(index); self.selected = part.section; self.selection_changed = Some(part.section);
                             }
                             if ui.small_button(crate::i18n::text("Isoler")).clicked() { isolate = Some(index); }
@@ -325,10 +337,10 @@ impl Preview {
                     }); }); }
                 });
             }
-            if ui.add_enabled(self.interactive && self.receiver.is_none() && !self.gizmo.active() && self.selected_part.is_some(), egui::Button::new(crate::i18n::text("Créer une collision sur la pièce"))).on_hover_text(crate::i18n::text("Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.")).clicked() {
+            if ui.add_enabled(self.interactive && self.geometry.is_some() && self.receiver.is_none() && !self.gizmo.active() && self.selected_part.is_some(), egui::Button::new(crate::i18n::text("Créer une collision sur la pièce"))).on_hover_text(crate::i18n::text("Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.")).clicked() {
                 if let (Some(geometry), Some(part)) = (&self.geometry, self.selected_part) {
                     match geometry.fitted_collision(&self.document, part) {
-                        Ok(document) => self.replacement = Some((self.document.source().into(), document)),
+                        Ok(document) => { self.show_collisions = true; self.replacement = Some((self.document.source().into(), document)); },
                         Err(error) => self.error = Some(error),
                     }
                 }
@@ -491,6 +503,11 @@ impl Preview {
                     let document = draft.as_ref().unwrap_or(&self.document);
                     if self.collision_source != document.source() {
                         self.collision_wires = geometry.preview_collisions(document);
+                        self.collision_names = self
+                            .collision_wires
+                            .iter()
+                            .map(|w| w.name.clone())
+                            .collect();
                         self.collision_source = document.source().into();
                     }
                     for wire in self

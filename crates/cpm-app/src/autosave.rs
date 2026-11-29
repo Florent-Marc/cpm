@@ -3,7 +3,7 @@ use cpm_core::{Document, Pack};
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::PathBuf,
     sync::mpsc,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -13,10 +13,25 @@ pub struct Entry {
     pub original: PathBuf,
     pub pack: bool,
     pub time: u64,
+    #[serde(default = "pending_default")]
+    pub pending: bool,
     #[serde(skip)]
     pub directory: PathBuf,
 }
+fn pending_default() -> bool {
+    true
+}
 impl Entry {
+    fn acknowledge(&mut self) -> Result<(), String> {
+        self.pending = false;
+        let mut file =
+            tempfile::NamedTempFile::new_in(&self.directory).map_err(|e| e.to_string())?;
+        serde_json::to_writer(&mut file, self).map_err(|e| e.to_string())?;
+        file.as_file().sync_all().map_err(|e| e.to_string())?;
+        file.persist(self.directory.join("manifest.json"))
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
     pub fn content(&self) -> PathBuf {
         self.directory.join(if self.pack {
             "pack"
@@ -34,6 +49,7 @@ pub struct Autosave {
     worker: Option<mpsc::Receiver<Result<Entry, String>>>,
     last: Instant,
     revision: Option<u64>,
+    resolved: BTreeSet<PathBuf>,
     pub entries: Vec<Entry>,
     pub open: bool,
     pub error: Option<String>,
@@ -54,13 +70,21 @@ impl Autosave {
                 }
             }
         }
-        entries.sort_by_key(|e| std::cmp::Reverse(e.time));
-        let open = !entries.is_empty();
+        entries.sort_by_key(|e| {
+            std::cmp::Reverse((
+                e.time,
+                std::fs::metadata(e.directory.join("manifest.json"))
+                    .and_then(|m| m.modified())
+                    .unwrap_or(UNIX_EPOCH),
+            ))
+        });
+        let open = entries.iter().any(|e| e.pending);
         Self {
             directory,
             worker: None,
             last: Instant::now() - Duration::from_secs(30),
             revision: None,
+            resolved: BTreeSet::new(),
             entries,
             open,
             error: None,
@@ -72,6 +96,11 @@ impl Autosave {
             && self.last.elapsed() >= Duration::from_secs(30)
     }
     pub fn start(&mut self, revision: u64, input: Input, ctx: egui::Context) {
+        let original = match &input {
+            Input::Pack(pack, _) => pack.source(),
+            Input::File(path, _) => path.as_path(),
+        };
+        self.resolved.remove(original);
         self.last = Instant::now();
         self.revision = Some(revision);
         let directory = self.directory.clone();
@@ -91,10 +120,15 @@ impl Autosave {
             Ok(result) => {
                 self.worker = None;
                 match result {
-                    Ok(entry) => {
+                    Ok(mut entry) => {
+                        self.error = None;
+                        if self.resolved.contains(&entry.original) {
+                            if let Err(e) = entry.acknowledge() {
+                                self.error = Some(e);
+                            }
+                        }
                         self.entries.insert(0, entry);
                         self.entries.retain(|e| e.directory.exists());
-                        self.error = None;
                     }
                     Err(error) => {
                         self.error = Some(error);
@@ -108,6 +142,18 @@ impl Autosave {
                 self.revision = None;
             }
             Err(mpsc::TryRecvError::Empty) => {}
+        }
+    }
+    pub fn resolve(&mut self, source: &std::path::Path) {
+        self.resolved.insert(source.to_owned());
+        for entry in self
+            .entries
+            .iter_mut()
+            .filter(|e| e.original == source && e.pending)
+        {
+            if let Err(error) = entry.acknowledge() {
+                self.error = Some(error);
+            }
         }
     }
     pub fn show(&mut self, ctx: &egui::Context, can_restore: bool) -> Option<Entry> {
@@ -132,7 +178,21 @@ impl Autosave {
                         for (index, entry) in self.entries.iter().enumerate() {
                             ui.push_id(index, |ui| {
                                 ui.label(entry.original.display().to_string());
-                                ui.small(format!("Unix: {}", entry.time));
+                                let seconds = SystemTime::now()
+                                    .duration_since(UNIX_EPOCH)
+                                    .unwrap_or_default()
+                                    .as_secs()
+                                    .saturating_sub(entry.time);
+                                let age = if seconds < 60 {
+                                    crate::i18n::text("À l’instant")
+                                } else if seconds < 3600 {
+                                    crate::i18n::text(format!("Il y a {} min", seconds / 60))
+                                } else if seconds < 86400 {
+                                    crate::i18n::text(format!("Il y a {} h", seconds / 3600))
+                                } else {
+                                    crate::i18n::text(format!("Il y a {} jour(s)", seconds / 86400))
+                                };
+                                ui.small(age);
                                 ui.horizontal(|ui| {
                                     if ui
                                         .add_enabled(
@@ -198,6 +258,7 @@ fn save(directory: PathBuf, input: Input) -> Result<Entry, String> {
         original,
         pack,
         time,
+        pending: true,
         directory: PathBuf::new(),
     };
     std::fs::write(
@@ -244,6 +305,29 @@ mod tests {
             std::fs::read_to_string(entry.content()).unwrap(),
             "Name: new\n"
         );
+    }
+    #[test]
+    fn retains_three_snapshots_and_does_not_prompt_after_export() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("recovery");
+        let original = root.path().join("file.dynx");
+        for index in 0..5 {
+            save(
+                directory.clone(),
+                Input::File(
+                    original.clone(),
+                    Document::parse(&format!("Name: {index}\n")).unwrap(),
+                ),
+            )
+            .unwrap();
+        }
+        let mut autosave = Autosave::new(directory.clone());
+        assert_eq!(autosave.entries.len(), 3);
+        assert!(autosave.open);
+        autosave.resolve(&original);
+        let reopened = Autosave::new(directory);
+        assert!(!reopened.open);
+        assert_eq!(reopened.entries.len(), 3);
     }
     #[test]
     fn snapshot_includes_staged_configs_and_resources_without_rewriting_metadata() {

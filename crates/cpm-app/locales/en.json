@@ -687,5 +687,9 @@
   "Afficher les rapports de boîte": "Show gear ranges",
   "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.": "Click a gear to highlight its range on the curve. Hover for speed in km/h.",
   "Absent ou invalide": "Missing or invalid",
-  "RPMRange absent ou invalide": "RPMRange missing or invalid"
+  "RPMRange absent ou invalide": "RPMRange missing or invalid",
+  "À l’instant": "Just now",
+  "Il y a {} min": "{} min ago",
+  "Il y a {} h": "{} h ago",
+  "Il y a {} jour(s)": "{} day(s) ago"
 }

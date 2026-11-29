@@ -329,6 +329,9 @@ impl CpmApp {
         {
             match editor.save_copy(&path) {
                 Ok(()) => {
+                    if let Some(autosave) = &mut self.autosave {
+                        autosave.resolve(&editor.path);
+                    }
                     if self.draft_file {
                         editor.path = path.clone();
                         self.standalone_path = Some(path.clone());
@@ -443,6 +446,10 @@ impl CpmApp {
     }
 
     fn adopt_export(&mut self, path: &std::path::Path) {
+        self.audio = None;
+        if let (Some(autosave), Some(pack)) = (&mut self.autosave, &self.pack) {
+            autosave.resolve(pack.source());
+        }
         match Pack::open(path) {
             Ok(pack) => {
                 self.pack = Some(pack);
@@ -653,6 +660,7 @@ impl CpmApp {
         Ok(())
     }
     fn discard_draft(&mut self) {
+        self.audio = None;
         self.pack = None;
         self.editor = None;
         self.cached.clear();
@@ -774,7 +782,7 @@ impl CpmApp {
                     autosave.start(revision, input, ctx.clone());
                 }
             }
-            if let Some(entry) = autosave.show(&ctx, !self.dirty()) {
+            if let Some(entry) = autosave.show(&ctx, !self.dirty() && !self.modal()) {
                 let result = if entry.pack {
                     (|| -> Result<(), String> {
                         let copy = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -1684,7 +1692,7 @@ impl CpmApp {
                 .as_ref()
                 .is_some_and(|e| e.path == self.preview_config)
             {
-                preview.selected = self.selected_section;
+                preview.select_section(self.selected_section);
             }
             let fast_collision =
                 self.preview_due.is_none() && self.preview_signature == self.scene_revision();

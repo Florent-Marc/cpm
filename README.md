@@ -18,6 +18,9 @@ Les [releases](https://github.com/Florent-Marc/cpm/releases) proposent un instal
 - Interface en français, anglais et russe, avec choix mémorisé dans **Aide → Langue / Language / Язык**. Les paramètres et les fichiers des packs restent inchangés.
 
 - Import de dossiers de packs et d'archives ZIP, DNXPACK ou RAR non chiffrées.
+- Sauvegarde automatique des brouillons et récupération d’une copie après fermeture ou plantage.
+- Arbre de scène avec recherche, sièges et collisions ; création de boîtes ajustées à la pièce sélectionnée.
+- Courbe moteur éditable avec plages des rapports de boîte, et écoute des sons du pack.
 - Navigation par catégories et sections, recherche dans le pack et historique annuler/rétablir par fichier.
 - Champs adaptés aux types, descriptions au survol, diagnostic cliquable des paramètres et références.
 - Ajout, modification et suppression de paramètres ; signalement des champs
@@ -35,7 +38,7 @@ Les [releases](https://github.com/Florent-Marc/cpm/releases) proposent un instal
 
 Le bouton **Aperçu 3D**, à côté du nom de la configuration, affiche les modèles OBJ présents dans le pack avec rotation, zoom et déplacement. Les matériaux MTL et leurs textures diffuses sont affichés ; la liste des pièces permet de les masquer ou de les isoler. L’aperçu se met à jour après les modifications, assemble les roues et le volant, affiche les boîtes de collision en fil de fer et propose les variantes diffuses DynamX. La sélection 3D rejoint la configuration ; les flèches permettent de déplacer les pièces et redimensionner les boîtes. Les animations restent à ajouter. Le catalogue des paramètres n'est pas un validateur exhaustif de tous les addons DynamX.
 
-Les nouvelles commandes sont regroupées dans **Outils** : **Recherche**, **Modèles**, **Diagnostic**. Voir le [guide des outils d’édition](docs/editor-tools.md).
+Les nouvelles commandes sont regroupées dans **Outils** : **Recherche**, **Modèles**, **Diagnostic**, **Sons du pack** et **Brouillons récupérables**. Voir le [guide des outils d’édition](docs/editor-tools.md).
 
 Voir aussi le [guide de création pas à pas](docs/creation-wizard.md).
 

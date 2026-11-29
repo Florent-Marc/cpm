@@ -687,5 +687,9 @@
   "Afficher les rapports de boîte": "Показать диапазоны передач",
   "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.": "Выберите передачу, чтобы выделить её диапазон на кривой. Наведите курсор для скорости в км/ч.",
   "Absent ou invalide": "Отсутствует или недопустимо",
-  "RPMRange absent ou invalide": "RPMRange отсутствует или недопустим"
+  "RPMRange absent ou invalide": "RPMRange отсутствует или недопустим",
+  "À l’instant": "Только что",
+  "Il y a {} min": "{} мин. назад",
+  "Il y a {} h": "{} ч. назад",
+  "Il y a {} jour(s)": "{} дн. назад"
 }
