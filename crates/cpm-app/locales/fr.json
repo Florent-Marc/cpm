@@ -683,5 +683,9 @@
   "Décodage audio : {e}": "Décodage audio : {e}",
   "Sortie audio : {e}": "Sortie audio : {e}",
   "Son absent du pack : {value}": "Son absent du pack : {value}",
-  "DynamX nécessite un son .ogg": "DynamX nécessite un son .ogg"
+  "DynamX nécessite un son .ogg": "DynamX nécessite un son .ogg",
+  "Afficher les rapports de boîte": "Afficher les rapports de boîte",
+  "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.": "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.",
+  "Absent ou invalide": "Absent ou invalide",
+  "RPMRange absent ou invalide": "RPMRange absent ou invalide"
 }

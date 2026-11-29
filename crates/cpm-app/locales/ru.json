@@ -683,5 +683,9 @@
   "Décodage audio : {e}": "Декодирование аудио: {e}",
   "Sortie audio : {e}": "Аудиовыход: {e}",
   "Son absent du pack : {value}": "В паке отсутствует звук: {value}",
-  "DynamX nécessite un son .ogg": "DynamX требует звук .ogg"
+  "DynamX nécessite un son .ogg": "DynamX требует звук .ogg",
+  "Afficher les rapports de boîte": "Показать диапазоны передач",
+  "Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h.": "Выберите передачу, чтобы выделить её диапазон на кривой. Наведите курсор для скорости в км/ч.",
+  "Absent ou invalide": "Отсутствует или недопустимо",
+  "RPMRange absent ou invalide": "RPMRange отсутствует или недопустим"
 }

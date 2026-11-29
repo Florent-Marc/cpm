@@ -7,10 +7,64 @@ struct Point {
     rpm: f64,
     power: f64,
 }
+struct Gear {
+    name: String,
+    rpm: Option<[f64; 2]>,
+    speed: Option<[f64; 2]>,
+}
+impl Gear {
+    fn read(document: &Document) -> Vec<Self> {
+        let range = |section, key| -> Option<[f64; 2]> {
+            let property = document
+                .properties()
+                .iter()
+                .find(|p| p.section == Some(section) && p.key == key)?;
+            let values: Vec<f64> = property
+                .value
+                .split_whitespace()
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            (values.len() == 2 && values.iter().all(|v| v.is_finite()))
+                .then(|| [values[0], values[1]])
+        };
+        let mut gears: Vec<_> = document
+            .sections()
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.parent.is_none() && s.name.to_ascii_lowercase().starts_with("gear_"))
+            .map(|(index, section)| Self {
+                name: section.name.clone(),
+                rpm: range(index, "RPMRange").filter(|r| r[0] >= 0.0 && r[1] >= r[0]),
+                speed: range(index, "SpeedRange"),
+            })
+            .collect();
+        gears.sort_by_key(|g| {
+            g.name
+                .rsplit_once('_')
+                .and_then(|(_, n)| n.parse::<u32>().ok())
+                .unwrap_or(u32::MAX)
+        });
+        gears
+    }
+    fn color(index: usize) -> egui::Color32 {
+        [
+            egui::Color32::from_rgb(88, 180, 255),
+            egui::Color32::from_rgb(245, 185, 75),
+            egui::Color32::from_rgb(112, 213, 157),
+            egui::Color32::from_rgb(208, 139, 240),
+            egui::Color32::from_rgb(245, 130, 145),
+            egui::Color32::from_rgb(95, 216, 216),
+        ][index % 6]
+    }
+}
 pub struct Curve {
     pub path: PathBuf,
     pub expected: String,
     points: Vec<Point>,
+    gears: Vec<Gear>,
+    show_gears: bool,
+    selected_gear: Option<usize>,
     selected: usize,
     max_rpm: f64,
     max_power: f64,
@@ -54,16 +108,25 @@ impl Curve {
             .and_then(|p| p.value.parse::<f64>().ok())
             .filter(|v| v.is_finite())
             .unwrap_or(6000.0);
+        let gears = Gear::read(document);
+        let max_gear_rpm = gears
+            .iter()
+            .filter_map(|g| g.rpm)
+            .map(|r| r[1])
+            .fold(0.0, f64::max);
         let max_rpm = points
             .iter()
             .map(|p| p.rpm)
-            .fold(declared.max(100.0), f64::max)
+            .fold(declared.max(max_gear_rpm).max(100.0), f64::max)
             * 1.1;
         let max_power = points.iter().map(|p| p.power).fold(1.0, f64::max) * 1.2;
         Ok(Self {
             path,
             expected: document.source().into(),
             points,
+            gears,
+            show_gears: true,
+            selected_gear: None,
             selected: 0,
             max_rpm,
             max_power,
@@ -73,17 +136,20 @@ impl Curve {
     }
     fn apply(&self) -> Result<Document, String> {
         if self.points.is_empty()
-            || self
-                .points
-                .iter()
-                .any(|p| !p.rpm.is_finite() || !p.power.is_finite() || p.rpm < 0.0 || p.power < 0.0 || p.power > 1.0)
+            || self.points.iter().any(|p| {
+                !p.rpm.is_finite()
+                    || !p.power.is_finite()
+                    || p.rpm < 0.0
+                    || p.power < 0.0
+                    || p.power > 1.0
+            })
             || self.points.windows(2).any(|p| p[0].rpm >= p[1].rpm)
         {
-            return Err(
-                "Les RPM doivent être croissants et RPMPower compris entre 0 et 1".into(),
-            );
+            return Err("Les RPM doivent être croissants et RPMPower compris entre 0 et 1".into());
         }
-        if self.points.last().is_none_or(|p| p.rpm < self.required_rpm) { return Err("Le dernier point doit atteindre MaxRPM".into()); }
+        if self.points.last().is_none_or(|p| p.rpm < self.required_rpm) {
+            return Err("Le dernier point doit atteindre MaxRPM".into());
+        }
         let mut doc = Document::parse(&self.expected).map_err(|e| e.to_string())?;
         for point in &self.points {
             let value = format!("{} {}", point.rpm, point.power);
@@ -116,19 +182,38 @@ impl Curve {
         egui::Window::new(crate::i18n::text("Courbe moteur"))
             .id(egui::Id::unique("engine-curve"))
             .open(&mut open)
-            .default_size([700.0, 550.0])
+            .default_size([760.0, 650.0])
+            .vscroll(true)
             .show(ctx, |ui| {
                 ui.label(self.path.file_name().unwrap_or_default().to_string_lossy());
                 ui.label(crate::i18n::text(
                     "Glisser les points ou saisir RPM et RPMPower ci-dessous.",
                 ));
+                if self.show_gears {
+                    if let Some(gear) = self.selected_gear.and_then(|i| self.gears.get(i)) {
+                        let rpm = gear.rpm.map(|r| format!("{} → {}",r[0],r[1])).unwrap_or_else(|| crate::i18n::text("Absent ou invalide"));
+                        let speed = gear.speed.map(|r| format!("{} → {} km/h",r[0],r[1])).unwrap_or_else(|| crate::i18n::text("Absent ou invalide"));
+                        ui.label(format!("{} · RPMRange: {} · SpeedRange: {}",gear.name,rpm,speed));
+                    }
+                }
                 let (outer, _) = ui.allocate_exact_size(
                     egui::vec2(ui.available_width().max(240.0), 250.0),
                     egui::Sense::hover(),
                 );
-                let rect = outer.shrink2(egui::vec2(40.0, 24.0));
+                let rect = egui::Rect::from_min_max(outer.min + egui::vec2(88.0, 24.0), outer.max - egui::vec2(24.0, 24.0));
                 let painter = ui.painter().with_clip_rect(outer);
                 painter.rect_filled(rect, 2.0, egui::Color32::from_gray(20));
+                if self.show_gears {
+                    if let Some(index) = self.selected_gear {
+                        if let Some(range) = self.gears.get(index).and_then(|g| g.rpm) {
+                            let left = rect.left()+(range[0]/self.max_rpm) as f32*rect.width();
+                            let right = rect.left()+(range[1]/self.max_rpm) as f32*rect.width();
+                            let color = Gear::color(index);
+                            painter.rect_filled(egui::Rect::from_min_max(egui::pos2(left,rect.top()),egui::pos2(right,rect.bottom())),0.0,color.gamma_multiply(0.22));
+                            for x in [left,right] { painter.line_segment([egui::pos2(x,rect.top()),egui::pos2(x,rect.bottom())],egui::Stroke::new(1.5,color)); }
+                        }
+                    }
+                }
                 let position = |p: &Point| {
                     egui::pos2(
                         rect.left() + (p.rpm / self.max_rpm) as f32 * rect.width(),
@@ -211,7 +296,37 @@ impl Curve {
                     }
                 }
                 ui.label("RPM → · RPMPower ↑");
+                if !self.gears.is_empty() {
+                    ui.checkbox(&mut self.show_gears, crate::i18n::text("Afficher les rapports de boîte"));
+                    if self.show_gears {
+                        ui.small(crate::i18n::text("Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h."));
+                        egui::ScrollArea::vertical().id_salt("curve-gears").max_height(150.0).show(ui, |ui| {
+                            for (index, gear) in self.gears.iter().enumerate() {
+                                let (lane, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(),24.0), egui::Sense::click());
+                                if response.clicked() { self.selected_gear = if self.selected_gear == Some(index) { None } else { Some(index) }; }
+                                let painter = ui.painter().with_clip_rect(lane);
+                                let color = Gear::color(index);
+                                painter.text(egui::pos2(lane.left()+4.0,lane.center().y),egui::Align2::LEFT_CENTER,&gear.name,egui::FontId::proportional(12.0),if self.selected_gear==Some(index) { egui::Color32::WHITE } else { color });
+                                // Same RPM axis as the power curve, leaving room for Gear_N labels.
+                                let start = rect.left().max(lane.left()+82.0);
+                                let width = (rect.right()-start).max(1.0);
+                                if let Some(range) = gear.rpm {
+                                    let a = egui::pos2(start+(range[0]/self.max_rpm) as f32*width,lane.center().y);
+                                    let b = egui::pos2(start+(range[1]/self.max_rpm) as f32*width,lane.center().y);
+                                    painter.line_segment([egui::pos2(start,a.y),egui::pos2(start+width,a.y)],egui::Stroke::new(1.0,egui::Color32::from_gray(55)));
+                                    painter.line_segment([a,b],egui::Stroke::new(if self.selected_gear==Some(index) { 6.0 } else { 3.0 },color));
+                                    painter.circle_filled(a,3.0,color); painter.circle_filled(b,3.0,color);
+                                    response.on_hover_text(format!("{}\nRPMRange: {} → {}\nSpeedRange: {}",gear.name,range[0],range[1],gear.speed.map(|r| format!("{} → {} km/h",r[0],r[1])).unwrap_or_else(|| crate::i18n::text("Absent ou invalide"))));
+                                } else {
+                                    painter.text(egui::pos2(start,lane.center().y),egui::Align2::LEFT_CENTER,crate::i18n::text("RPMRange absent ou invalide"),egui::FontId::proportional(12.0),crate::theme::ERROR);
+                                }
+                            }
+                        });
+                    }
+                }
+
                 egui::ScrollArea::vertical()
+                    .id_salt("curve-points")
                     .max_height(180.0)
                     .show(ui, |ui| {
                         for (index, point) in self.points.iter_mut().enumerate() {
@@ -232,6 +347,8 @@ impl Curve {
                             });
                         }
                     });
+                let largest_rpm = self.points.iter().map(|p| p.rpm).filter(|v| v.is_finite()).fold(0.0, f64::max);
+                self.max_rpm = self.max_rpm.max(largest_rpm * 1.1);
                 if ui.button(crate::i18n::text("Ajouter un point")).clicked() {
                     let mut number = self.points.len() + 1;
                     while self
@@ -271,6 +388,29 @@ impl Curve {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gears_use_rpm_ranges_and_preserve_reverse_speeds_and_configuration() {
+        let source = "MaxRPM: 5000\nGear_10{\nRPMRange: 900 5500\nSpeedRange: 90 200\n}\nGear_0{\nRPMRange: 800 5000\nSpeedRange: 0 -30\n}\nGear_2{\nRPMRange: invalid\nSpeedRange: 0 20\n}\nPoint_1{\nRPMPower: 0 0\n}\nPoint_2{\nRPMPower: 5500 1\n}\n";
+        let document = Document::parse(source).unwrap();
+        let curve = Curve::new("engine_test.dynx".into(), &document).unwrap();
+        assert_eq!(
+            curve
+                .gears
+                .iter()
+                .map(|g| g.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Gear_0", "Gear_2", "Gear_10"]
+        );
+        assert_eq!(curve.gears[0].speed, Some([0.0, -30.0]));
+        assert_eq!(curve.gears[0].rpm, Some([800.0, 5000.0]));
+        assert!(curve.gears[1].rpm.is_none());
+        assert!(curve.max_rpm > 5500.0);
+        let applied = curve.apply().unwrap();
+        assert!(applied
+            .source()
+            .contains("RPMRange: invalid\nSpeedRange: 0 20"));
+        assert!(applied.source().contains("SpeedRange: 0 -30"));
+    }
     #[test]
     fn edits_preserve_unrelated_properties_and_reject_duplicate_rpm() {
         let doc=Document::parse("// keep\nPower: 100\nMaxRPM: 1000\nPoint_1{\nRPMPower: 0 0\n}\nPoint_2{\nRPMPower: 1000 1\n}\n").unwrap();
