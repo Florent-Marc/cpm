@@ -641,5 +641,12 @@
   "(absent)": "(absent)",
   "Serveur sans nom": "Serveur sans nom",
   "Connexion en cours": "Connexion en cours",
-  "absent": "absent"
+  "absent": "absent",
+  "Brouillons récupérables": "Brouillons récupérables",
+  "Récupérer ouvre une copie. Le pack d’origine reste intact.": "Récupérer ouvre une copie. Le pack d’origine reste intact.",
+  "Récupérer une copie": "Récupérer une copie",
+  "Supprimer le brouillon": "Supprimer le brouillon",
+  "Brouillon récupéré · Exporter pour enregistrer une copie": "Brouillon récupéré · Exporter pour enregistrer une copie",
+  "Sauvegarde automatique : {error}": "Sauvegarde automatique : {error}",
+  "Sauvegarde interrompue": "Sauvegarde interrompue"
 }

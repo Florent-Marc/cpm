@@ -121,3 +121,27 @@ pub fn recover_pack_archive(
     }
     Ok(folder.keep())
 }
+
+impl crate::Pack {
+    /// Snapshot exact edited content without export validation or metadata rewriting.
+    /// The caller owns the fresh destination directory.
+    pub fn snapshot(
+        &self,
+        directory: &std::path::Path,
+        documents: &std::collections::BTreeMap<std::path::PathBuf, crate::Document>,
+    ) -> Result<(), String> {
+        let directory = std::fs::canonicalize(directory).map_err(|e| e.to_string())?;
+        if self.source().is_dir() && directory.starts_with(self.source()) {
+            return Err("La sauvegarde doit être en dehors du pack source".into());
+        }
+        if documents.keys().any(|p| !self.configs().contains(p)) {
+            return Err("Configuration étrangère au pack".into());
+        }
+        self.materialize(&directory)?;
+        self.materialize_edits(&directory)?;
+        for (path, document) in documents {
+            std::fs::write(directory.join(path), document.source()).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}

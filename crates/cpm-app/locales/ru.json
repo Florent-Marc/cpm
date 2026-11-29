@@ -641,5 +641,12 @@
   "(absent)": "(отсутствует)",
   "Serveur sans nom": "Сервер без имени",
   "Connexion en cours": "Подключение",
-  "absent": "отсутствует"
+  "absent": "отсутствует",
+  "Brouillons récupérables": "Восстановление черновиков",
+  "Récupérer ouvre une copie. Le pack d’origine reste intact.": "Восстановление открывает копию. Исходный пак сохраняется.",
+  "Récupérer une copie": "Восстановить копию",
+  "Supprimer le brouillon": "Удалить черновик",
+  "Brouillon récupéré · Exporter pour enregistrer une copie": "Черновик восстановлен · Экспортируйте для сохранения копии",
+  "Sauvegarde automatique : {error}": "Автоматическое сохранение: {error}",
+  "Sauvegarde interrompue": "Сохранение прервано"
 }

@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod autosave;
 mod bulk;
 mod creation;
 mod editor;
@@ -52,6 +53,11 @@ fn main() -> eframe::Result {
             };
             app.load_properties();
             app.load_recent();
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(parent) = exe.parent() {
+                    app.autosave = Some(autosave::Autosave::new(parent.join("recovery")));
+                }
+            }
             app.openmps.load_profiles();
             app.updater.check();
             if let Some(warning) = language_warning {
@@ -65,6 +71,7 @@ fn main() -> eframe::Result {
 #[derive(Default)]
 struct CpmApp {
     language_prompt: Option<i18n::LanguagePicker>,
+    autosave: Option<autosave::Autosave>,
     gl: Option<std::sync::Arc<eframe::glow::Context>>,
     openmps: openmps::OpenMps,
     preview: Option<preview::Preview>,
@@ -746,6 +753,64 @@ impl CpmApp {
             }
             return;
         }
+        if let Some(mut autosave) = self.autosave.take() {
+            autosave.poll();
+            let revision = self.scene_revision();
+            if self.dirty() && autosave.due(revision) {
+                let input = if let Some(pack) = &self.pack {
+                    Some(autosave::Input::Pack(pack.clone(), self.documents()))
+                } else {
+                    self.editor
+                        .as_ref()
+                        .map(|e| autosave::Input::File(e.path.clone(), e.document.clone()))
+                };
+                if let Some(input) = input {
+                    autosave.start(revision, input, ctx.clone());
+                }
+            }
+            if let Some(entry) = autosave.show(&ctx, !self.dirty()) {
+                let result = if entry.pack {
+                    (|| -> Result<(), String> {
+                        let copy = tempfile::tempdir().map_err(|e| e.to_string())?;
+                        Pack::open(&entry.content())?.snapshot(copy.path(), &BTreeMap::new())?;
+                        self.open_selection(copy.path());
+                        if self.pack.is_none() {
+                            return Err("Récupération impossible".into());
+                        }
+                        self.draft_name = entry
+                            .original
+                            .file_stem()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned();
+                        self.draft_pack = Some(copy);
+                        Ok(())
+                    })()
+                } else {
+                    Editor::open(&entry.content()).map(|mut recovered| {
+                        if let Ok(mut original) = Editor::open(&entry.original) {
+                            original.replace_document(recovered.document);
+                            recovered = original;
+                        }
+                        recovered.catalog = self.catalog.clone();
+                        self.discard_draft();
+                        self.standalone_path = Some(recovered.path.clone());
+                        self.open_path = recovered.path.display().to_string();
+                        self.editor = Some(recovered);
+                        self.draft_file = true;
+                    })
+                };
+                match result {
+                    Ok(()) => {
+                        self.status =
+                            "Brouillon récupéré · Exporter pour enregistrer une copie".into()
+                    }
+                    Err(e) => self.error = Some(e),
+                }
+            }
+            self.autosave = Some(autosave);
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
         if let Some(result) = self.updater.poll() {
             match result.and_then(update::install) {
                 Ok(()) => {
@@ -915,6 +980,7 @@ impl CpmApp {
                     }
                 });
                 ui.menu_button(crate::i18n::text("Outils"),|ui|{
+                    if ui.button(crate::i18n::text("Brouillons récupérables")).clicked() { if let Some(a) = &mut self.autosave { a.open = true; } ui.close(); }
                     if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Édition groupée…"))).clicked(){self.bulk=Some(bulk::Bulk::default());ui.close();}
                     if ui.button(crate::i18n::text("OpenMPS…")).clicked(){self.openmps.begin(None);ui.close();}
 
@@ -986,6 +1052,12 @@ impl CpmApp {
                 });
             }
             ui.small("Modifications en mémoire · Exporter pour enregistrer le pack.");
+            if let Some(error) = self.autosave.as_ref().and_then(|a| a.error.as_ref()) {
+                ui.colored_label(
+                    theme::WARNING,
+                    i18n::text(format!("Sauvegarde automatique : {error}")),
+                );
+            }
         });
         egui::Panel::left("sections")
             .default_size(270.0)

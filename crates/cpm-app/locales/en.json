@@ -641,5 +641,12 @@
   "(absent)": "(missing)",
   "Serveur sans nom": "Unnamed server",
   "Connexion en cours": "Connecting",
-  "absent": "missing"
+  "absent": "missing",
+  "Brouillons récupérables": "Recoverable drafts",
+  "Récupérer ouvre une copie. Le pack d’origine reste intact.": "Recovery opens a copy. The original pack remains intact.",
+  "Récupérer une copie": "Recover a copy",
+  "Supprimer le brouillon": "Delete draft",
+  "Brouillon récupéré · Exporter pour enregistrer une copie": "Draft recovered · Export to save a copy",
+  "Sauvegarde automatique : {error}": "Automatic backup: {error}",
+  "Sauvegarde interrompue": "Backup interrupted"
 }
