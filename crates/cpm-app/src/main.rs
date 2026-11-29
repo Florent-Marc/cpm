@@ -26,7 +26,9 @@ use eframe::egui;
 use std::collections::BTreeMap;
 
 fn main() -> eframe::Result {
-    let language_warning = i18n::load().err();
+    let language_loaded = i18n::load();
+    let choose_language = language_loaded.as_ref().copied().unwrap_or(true);
+    let language_warning = language_loaded.err();
     let options = eframe::NativeOptions {
         depth_buffer: 24,
         viewport: egui::ViewportBuilder::default()
@@ -45,6 +47,7 @@ fn main() -> eframe::Result {
             theme::apply(&cc.egui_ctx);
             let mut app = CpmApp {
                 gl: cc.gl.clone(),
+                language_prompt: choose_language.then(i18n::LanguagePicker::default),
                 ..Default::default()
             };
             app.load_properties();
@@ -61,6 +64,7 @@ fn main() -> eframe::Result {
 
 #[derive(Default)]
 struct CpmApp {
+    language_prompt: Option<i18n::LanguagePicker>,
     gl: Option<std::sync::Arc<eframe::glow::Context>>,
     openmps: openmps::OpenMps,
     preview: Option<preview::Preview>,
@@ -736,6 +740,12 @@ impl eframe::App for CpmApp {
 impl CpmApp {
     fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        if let Some(mut picker) = self.language_prompt.take() {
+            if !picker.show(&ctx) {
+                self.language_prompt = Some(picker);
+            }
+            return;
+        }
         if let Some(result) = self.updater.poll() {
             match result.and_then(update::install) {
                 Ok(()) => {

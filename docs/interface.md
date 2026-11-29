@@ -49,6 +49,8 @@ Dans les modes **Déplacer** et **Taille (boîte)**, cliquer sur une pièce ou u
 
 ## Langue de l’interface
 
+Au premier lancement, si aucune langue n’est enregistrée, CPM propose **Français**, **English** et **Русский** avant d’afficher l’éditeur. Une langue explicitement enregistrée, y compris le français, évite de revoir cette fenêtre. Si la préférence ne peut pas être sauvegardée, il est possible de continuer pour la session.
+
 Dans **Aide → Langue / Language / Язык**, choisir **Français**, **English** ou **Русский**. Le changement s’applique sans redémarrage et le choix est mémorisé dans `settings.json`, à côté de l’exécutable. Les autres préférences déjà présentes sont conservées. Si le dossier est en lecture seule, CPM signale que la préférence ne peut pas être sauvegardée.
 
 Les menus, boutons, assistants, messages connus et aides intégrées sont traduits. Les noms des paramètres et sections DynamX restent en anglais : `Position`, `Shape_body`, `AttachedWheel`, etc. Les valeurs, références, noms de fichiers et documents ne sont jamais traduits ni réécrits par ce réglage. Les descriptions personnalisées et les messages retournés par le système ou un serveur restent dans leur langue d’origine lorsqu’aucune traduction intégrée ne correspond.

@@ -182,7 +182,7 @@ pub fn text(source: impl AsRef<str>) -> String {
 #[derive(Default, Serialize, Deserialize)]
 struct Preferences {
     #[serde(default)]
-    language: Language,
+    language: Option<Language>,
     #[serde(flatten)]
     other: BTreeMap<String, serde_json::Value>,
 }
@@ -203,7 +203,7 @@ fn read(path: &Path) -> Result<Preferences, String> {
 fn save(path: &Path, language: Language) -> Result<(), String> {
     use std::io::Write;
     let mut settings = read(path)?;
-    settings.language = language;
+    settings.language = Some(language);
     let mut file =
         tempfile::NamedTempFile::new_in(path.parent().ok_or("Application folder unavailable")?)
             .map_err(|e| e.to_string())?;
@@ -212,9 +212,64 @@ fn save(path: &Path, language: Language) -> Result<(), String> {
     file.persist(path).map_err(|e| e.error.to_string())?;
     Ok(())
 }
-pub fn load() -> Result<(), String> {
-    LANGUAGE.set(read(&path()?)?.language);
-    Ok(())
+fn load_at(path: &Path) -> Result<bool, String> {
+    let selected = read(path)?.language;
+    LANGUAGE.set(selected.unwrap_or_default());
+    Ok(selected.is_none())
+}
+pub fn load() -> Result<bool, String> {
+    load_at(&path()?)
+}
+fn activate(ctx: &egui::Context, language: Language) {
+    LANGUAGE.set(language);
+    CACHE.with(|c| c.borrow_mut().clear());
+    ctx.request_repaint_of(egui::ViewportId::ROOT);
+    ctx.request_repaint();
+    ctx.send_viewport_cmd_to(
+        egui::ViewportId::ROOT,
+        egui::ViewportCommand::Title(text("CPM — Éditeur de configuration")),
+    );
+}
+#[derive(Default)]
+pub struct LanguagePicker {
+    selected: Option<Language>,
+    error: Option<String>,
+}
+impl LanguagePicker {
+    pub fn show(&mut self, ctx: &egui::Context) -> bool {
+        match path() {
+            Ok(path) => self.show_at(ctx, &path),
+            Err(error) => {
+                self.error = Some(error);
+                self.show_at(ctx, Path::new(""))
+            }
+        }
+    }
+    fn show_at(&mut self, ctx: &egui::Context, path: &Path) -> bool {
+        let mut done = false;
+        egui::Window::new("Langue / Language / Язык")
+            .id(egui::Id::unique("first-language-choice"))
+            .anchor(egui::Align2::CENTER_CENTER,egui::Vec2::ZERO)
+            .collapsible(false).resizable(false).default_width(540.0)
+            .show(ctx,|ui| {
+                ui.label("Choisissez votre langue / Choose your language / Выберите язык");
+                ui.add_space(12.0);
+                ui.horizontal_wrapped(|ui|{for lang in Language::ALL { ui.selectable_value(&mut self.selected,Some(lang),lang.name()); }});
+                ui.add_space(12.0);
+                if ui.add_enabled(self.selected.is_some(),crate::theme::primary("Continuer / Continue / Продолжить")).clicked() {
+                    if let Some(language)=self.selected {
+                        match save(path,language) { Ok(())=>{ activate(ctx,language);done=true; }, Err(error)=>self.error=Some(error) }
+                    }
+                }
+                if let Some(error)=&self.error {
+                    ui.colored_label(crate::theme::ERROR,error);
+                    if ui.add_enabled(self.selected.is_some(),egui::Button::new("Continuer sans mémoriser / Continue without saving / Продолжить без сохранения")).clicked() {
+                        if let Some(language)=self.selected {activate(ctx,language);done=true;}
+                    }
+                }
+            });
+        done
+    }
 }
 pub fn menu(ui: &mut egui::Ui) -> Result<(), String> {
     let before = language();
@@ -230,14 +285,7 @@ pub fn menu(ui: &mut egui::Ui) -> Result<(), String> {
         }
     });
     if before != selected {
-        LANGUAGE.set(selected);
-        CACHE.with(|c| c.borrow_mut().clear());
-        ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-        ui.ctx().request_repaint();
-        ui.ctx().send_viewport_cmd_to(
-            egui::ViewportId::ROOT,
-            egui::ViewportCommand::Title(text("CPM — Éditeur de configuration")),
-        );
+        activate(ui.ctx(), selected);
         save(&path()?, selected)?;
     }
     Ok(())
@@ -313,7 +361,7 @@ mod tests {
         let source = "Mass: 2000\nShape_body{\nPosition: 0 0 0\n}\n";
         std::fs::write(&pack, source).unwrap();
         save(&path, Language::Russian).unwrap();
-        assert!(read(&path).unwrap().language == Language::Russian);
+        assert!(read(&path).unwrap().language == Some(Language::Russian));
         assert_eq!(read(&path).unwrap().other["theme"], "dark");
         assert_eq!(std::fs::read_to_string(pack).unwrap(), source);
     }
@@ -348,5 +396,114 @@ mod tests {
                 output.textures_delta.clear();
             });
         }
+    }
+    #[test]
+    fn first_launch_prompts_only_until_an_explicit_choice_is_saved() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        with_language(Language::French, || {
+            assert!(load_at(&path).unwrap());
+            std::fs::write(&path, r#"{"theme":"dark"}"#).unwrap();
+            assert!(load_at(&path).unwrap());
+            save(&path, Language::French).unwrap();
+            assert!(!load_at(&path).unwrap());
+            assert_eq!(read(&path).unwrap().other["theme"], "dark");
+            for selected in Language::ALL {
+                save(&path, selected).unwrap();
+                assert!(!load_at(&path).unwrap());
+                assert!(language() == selected);
+            }
+        });
+    }
+    #[test]
+    fn corrupt_preferences_are_not_silently_overwritten() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        std::fs::write(&path, "broken json").unwrap();
+        assert!(load_at(&path).is_err());
+        assert!(save(&path, Language::English).is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "broken json");
+    }
+    #[test]
+    fn first_language_dialog_requires_a_choice_then_saves_it() {
+        fn locate(shape: &egui::epaint::Shape, label: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::epaint::Shape::Text(t) if t.galley.job.text == label => {
+                    Some(t.pos + t.galley.rect.center().to_vec2())
+                }
+                egui::epaint::Shape::Vec(v) => v.iter().find_map(|s| locate(s, label)),
+                _ => None,
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        with_language(Language::French, || {
+            let ctx = egui::Context::default();
+            crate::theme::apply(&ctx);
+            let mut picker = LanguagePicker::default();
+            let mut draw = |events| {
+                let mut done = false;
+                let mut output = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1200.0, 800.0),
+                        )),
+                        events,
+                        ..Default::default()
+                    },
+                    |_| {
+                        done = picker.show_at(&ctx, &path);
+                    },
+                );
+                output.textures_delta.clear();
+                (done, output.shapes)
+            };
+            draw(vec![]);
+            let (_, shapes) = draw(vec![]);
+            for label in ["Français", "English", "Русский"] {
+                assert!(shapes.iter().any(|s| locate(&s.shape, label).is_some()));
+            }
+            assert!(!path.exists());
+            let pos = shapes
+                .iter()
+                .find_map(|s| locate(&s.shape, "Русский"))
+                .unwrap();
+            draw(vec![egui::Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                assert!(
+                    !draw(vec![egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE
+                    }])
+                    .0
+                );
+            }
+            let (_, shapes) = draw(vec![]);
+            let pos = shapes
+                .iter()
+                .find_map(|s| locate(&s.shape, "Continuer / Continue / Продолжить"))
+                .unwrap();
+            draw(vec![egui::Event::PointerMoved(pos)]);
+            draw(vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            assert!(
+                draw(vec![egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE
+                }])
+                .0
+            );
+            assert!(language() == Language::Russian);
+            assert!(!load_at(&path).unwrap());
+        });
     }
 }
