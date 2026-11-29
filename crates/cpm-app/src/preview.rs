@@ -896,25 +896,14 @@ impl GpuMesh {
             gl.disable(glow::CULL_FACE);
             gl.disable(glow::BLEND);
             gl.use_program(Some(self.program));
-            gl.uniform_2_f32(
-                self.uniforms.angles.as_ref(),
-                view.yaw,
-                view.pitch,
-            );
+            gl.uniform_2_f32(self.uniforms.angles.as_ref(), view.yaw, view.pitch);
             gl.uniform_2_f32(
                 self.uniforms.scale.as_ref(),
                 view.zoom / aspect.max(1.0),
                 view.zoom * aspect.min(1.0),
             );
-            gl.uniform_2_f32(
-                self.uniforms.pan.as_ref(),
-                view.pan.x,
-                view.pan.y,
-            );
-            gl.uniform_1_i32(
-                self.uniforms.texture.as_ref(),
-                0,
-            );
+            gl.uniform_2_f32(self.uniforms.pan.as_ref(), view.pan.x, view.pan.y);
+            gl.uniform_1_i32(self.uniforms.texture.as_ref(), 0);
             gl.uniform_1_i32(self.uniforms.unlit.as_ref(), 0);
             gl.active_texture(glow::TEXTURE0);
             gl.bind_vertex_array(Some(self.vertex_array));
@@ -974,26 +963,12 @@ impl GpuMesh {
                 );
             }
             if show_collisions {
-                gl.uniform_3_f32(
-                    self.uniforms.translation.as_ref(),
-                    0.0,
-                    0.0,
-                    0.0,
-                );
+                gl.uniform_3_f32(self.uniforms.translation.as_ref(), 0.0, 0.0, 0.0);
                 gl.disable(glow::DEPTH_TEST);
                 gl.disable(glow::BLEND);
                 gl.uniform_1_i32(self.uniforms.unlit.as_ref(), 1);
-                gl.uniform_1_i32(
-                    self.uniforms.textured.as_ref(),
-                    0,
-                );
-                gl.uniform_4_f32(
-                    self.uniforms.color.as_ref(),
-                    0.25,
-                    1.0,
-                    0.35,
-                    1.0,
-                );
+                gl.uniform_1_i32(self.uniforms.textured.as_ref(), 0);
+                gl.uniform_4_f32(self.uniforms.color.as_ref(), 0.25, 1.0, 0.35, 1.0);
                 gl.line_width(1.0);
                 for batch in &self.collision_batches {
                     let c = if selected.is_some() && batch.section == selected {
@@ -1001,13 +976,7 @@ impl GpuMesh {
                     } else {
                         [0.25, 1.0, 0.35]
                     };
-                    gl.uniform_4_f32(
-                        self.uniforms.color.as_ref(),
-                        c[0],
-                        c[1],
-                        c[2],
-                        1.0,
-                    );
+                    gl.uniform_4_f32(self.uniforms.color.as_ref(), c[0], c[1], c[2], 1.0);
                     gl.draw_arrays(glow::LINES, batch.first, batch.count);
                 }
             }
