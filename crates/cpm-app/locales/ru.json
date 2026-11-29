@@ -691,5 +691,9 @@
   "À l’instant": "Только что",
   "Il y a {} min": "{} мин. назад",
   "Il y a {} h": "{} ч. назад",
-  "Il y a {} jour(s)": "{} дн. назад"
+  "Il y a {} jour(s)": "{} дн. назад",
+  "Glisser les extrémités du rapport ou modifier ses plages ici.": "Перетаскивайте границы передачи или изменяйте диапазоны здесь.",
+  "Renseigner la plage": "Задать диапазон",
+  "RPMRange invalide : {}": "Недопустимый RPMRange: {}",
+  "SpeedRange invalide : {}": "Недопустимый SpeedRange: {}"
 }

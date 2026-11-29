@@ -691,5 +691,9 @@
   "À l’instant": "À l’instant",
   "Il y a {} min": "Il y a {} min",
   "Il y a {} h": "Il y a {} h",
-  "Il y a {} jour(s)": "Il y a {} jour(s)"
+  "Il y a {} jour(s)": "Il y a {} jour(s)",
+  "Glisser les extrémités du rapport ou modifier ses plages ici.": "Glisser les extrémités du rapport ou modifier ses plages ici.",
+  "Renseigner la plage": "Renseigner la plage",
+  "RPMRange invalide : {}": "RPMRange invalide : {}",
+  "SpeedRange invalide : {}": "SpeedRange invalide : {}"
 }

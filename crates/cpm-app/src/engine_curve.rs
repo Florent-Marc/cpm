@@ -8,6 +8,8 @@ struct Point {
     power: f64,
 }
 struct Gear {
+    section: usize,
+    changed: bool,
     name: String,
     rpm: Option<[f64; 2]>,
     speed: Option<[f64; 2]>,
@@ -34,6 +36,8 @@ impl Gear {
             .enumerate()
             .filter(|(_, s)| s.parent.is_none() && s.name.to_ascii_lowercase().starts_with("gear_"))
             .map(|(index, section)| Self {
+                section: index,
+                changed: false,
                 name: section.name.clone(),
                 rpm: range(index, "RPMRange").filter(|r| r[0] >= 0.0 && r[1] >= r[0]),
                 speed: range(index, "SpeedRange"),
@@ -173,6 +177,33 @@ impl Curve {
                 .map_err(|e| e.to_string())?;
             }
         }
+        for gear in self.gears.iter().filter(|g| g.changed) {
+            let rpm = gear
+                .rpm
+                .ok_or_else(|| format!("RPMRange invalide : {}", gear.name))?;
+            let speed = gear
+                .speed
+                .ok_or_else(|| format!("SpeedRange invalide : {}", gear.name))?;
+            if rpm.iter().chain(speed.iter()).any(|v| !v.is_finite())
+                || rpm[0] < 0.0
+                || rpm[1] <= rpm[0]
+            {
+                return Err(format!("RPMRange invalide : {}", gear.name));
+            }
+            for (key, values) in [("RPMRange", rpm), ("SpeedRange", speed)] {
+                let text = format!("{} {}", values[0], values[1]);
+                if let Some(index) = doc
+                    .properties()
+                    .iter()
+                    .position(|p| p.section == Some(gear.section) && p.key == key)
+                {
+                    doc.set_value(index, &text).map_err(|e| e.to_string())?;
+                } else {
+                    doc.add_property(Some(gear.section), key, &text)
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+        }
         Ok(doc)
     }
     pub fn show(&mut self, ctx: &egui::Context) -> (bool, Option<Document>) {
@@ -301,7 +332,7 @@ impl Curve {
                     if self.show_gears {
                         ui.small(crate::i18n::text("Cliquer sur un rapport pour repérer sa plage sur la courbe. Survol : vitesse en km/h."));
                         egui::ScrollArea::vertical().id_salt("curve-gears").max_height(150.0).show(ui, |ui| {
-                            for (index, gear) in self.gears.iter().enumerate() {
+                            for (index, gear) in self.gears.iter_mut().enumerate() {
                                 let (lane, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(),24.0), egui::Sense::click());
                                 if response.clicked() { self.selected_gear = if self.selected_gear == Some(index) { None } else { Some(index) }; }
                                 let painter = ui.painter().with_clip_rect(lane);
@@ -316,6 +347,16 @@ impl Curve {
                                     painter.line_segment([egui::pos2(start,a.y),egui::pos2(start+width,a.y)],egui::Stroke::new(1.0,egui::Color32::from_gray(55)));
                                     painter.line_segment([a,b],egui::Stroke::new(if self.selected_gear==Some(index) { 6.0 } else { 3.0 },color));
                                     painter.circle_filled(a,3.0,color); painter.circle_filled(b,3.0,color);
+                                    for (end, point) in [a,b].iter().enumerate() {
+                                        let handle = ui.interact(egui::Rect::from_center_size(*point,egui::vec2(14.0,22.0)),ui.scope_id().with(("gear-end",index,end)),egui::Sense::drag());
+                                        if handle.drag_started() { self.selected_gear=Some(index); }
+                                        if handle.dragged() { if let Some(pos)=handle.interact_pointer_pos() {
+                                            let value=(((pos.x-start)/width) as f64*self.max_rpm).clamp(0.0,self.max_rpm).round();
+                                            let mut edited=gear.rpm.unwrap();
+                                            edited[end]=if end==0 { value.min((edited[1]-1.0).max(0.0)) } else { value.max(edited[0]+1.0) };
+                                            gear.rpm=Some(edited); gear.changed=true;
+                                        }}
+                                    }
                                     response.on_hover_text(format!("{}\nRPMRange: {} → {}\nSpeedRange: {}",gear.name,range[0],range[1],gear.speed.map(|r| format!("{} → {} km/h",r[0],r[1])).unwrap_or_else(|| crate::i18n::text("Absent ou invalide"))));
                                 } else {
                                     painter.text(egui::pos2(start,lane.center().y),egui::Align2::LEFT_CENTER,crate::i18n::text("RPMRange absent ou invalide"),egui::FontId::proportional(12.0),crate::theme::ERROR);
@@ -325,6 +366,23 @@ impl Curve {
                     }
                 }
 
+                if let Some(gear) = self.selected_gear.and_then(|i| self.gears.get_mut(i)) {
+                    ui.group(|ui| {
+                        ui.label(&gear.name);
+                        ui.small(crate::i18n::text("Glisser les extrémités du rapport ou modifier ses plages ici."));
+                        for (key, range) in [("RPMRange", &mut gear.rpm), ("SpeedRange", &mut gear.speed)] {
+                            ui.horizontal(|ui| {
+                                ui.label(key);
+                                if let Some(values) = range {
+                                    for value in values { if ui.add(egui::DragValue::new(value).speed(1.0)).changed() { gear.changed=true; } }
+                                    if key=="SpeedRange" { ui.label("km/h"); }
+                                } else if ui.button(crate::i18n::text("Renseigner la plage")).clicked() {
+                                    *range = Some(if key=="RPMRange" { [0.0,self.required_rpm.max(1.0)] } else { [0.0,20.0] }); gear.changed=true;
+                                }
+                            });
+                        }
+                    });
+                }
                 egui::ScrollArea::vertical()
                     .id_salt("curve-points")
                     .max_height(180.0)
@@ -348,7 +406,7 @@ impl Curve {
                         }
                     });
                 let largest_rpm = self.points.iter().map(|p| p.rpm).filter(|v| v.is_finite()).fold(0.0, f64::max);
-                self.max_rpm = self.max_rpm.max(largest_rpm * 1.1);
+                self.max_rpm = self.max_rpm.max(largest_rpm * 1.1).max(self.gears.iter().filter_map(|g|g.rpm).map(|r|r[1]).filter(|v|v.is_finite()).fold(0.0,f64::max)*1.1);
                 if ui.button(crate::i18n::text("Ajouter un point")).clicked() {
                     let mut number = self.points.len() + 1;
                     while self
@@ -410,6 +468,25 @@ mod tests {
             .source()
             .contains("RPMRange: invalid\nSpeedRange: 0 20"));
         assert!(applied.source().contains("SpeedRange: 0 -30"));
+    }
+    #[test]
+    fn gear_edits_use_section_identity_preserve_reverse_and_undo_together() {
+        let source="// keep\nMaxRPM: 5000\nGear_2{\nRPMRange: 800 3000\nSpeedRange: 0 20\n}\nGear_0{\nRPMRange: 800 5000\nSpeedRange: 0 -30\n}\nPoint_0{\nRPMPower: 0 0\n}\nPoint_1{\nRPMPower: 5000 1\n}\n";
+        let doc = Document::parse(source).unwrap();
+        let mut curve = Curve::new("engine_test.dynx".into(), &doc).unwrap();
+        curve.gears[0].speed = Some([0.0, -45.0]);
+        curve.gears[0].changed = true;
+        curve.gears[1].rpm = Some([900.0, 3500.0]);
+        curve.gears[1].changed = true;
+        let edited = curve.apply().unwrap();
+        assert!(edited.source().contains("RPMRange: 900 3500"));
+        assert!(edited.source().contains("SpeedRange: 0 -45"));
+        let mut editor = crate::editor::Editor::from_document(doc, &curve.path);
+        editor.replace_document(edited);
+        editor.undo();
+        assert_eq!(editor.document.source(), source);
+        curve.gears[0].rpm = Some([2000.0, 1000.0]);
+        assert!(curve.apply().is_err());
     }
     #[test]
     fn edits_preserve_unrelated_properties_and_reject_duplicate_rpm() {

@@ -691,5 +691,9 @@
   "À l’instant": "Just now",
   "Il y a {} min": "{} min ago",
   "Il y a {} h": "{} h ago",
-  "Il y a {} jour(s)": "{} day(s) ago"
+  "Il y a {} jour(s)": "{} day(s) ago",
+  "Glisser les extrémités du rapport ou modifier ses plages ici.": "Drag gear endpoints or edit its ranges here.",
+  "Renseigner la plage": "Set range",
+  "RPMRange invalide : {}": "Invalid RPMRange: {}",
+  "SpeedRange invalide : {}": "Invalid SpeedRange: {}"
 }
