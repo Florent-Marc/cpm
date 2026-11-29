@@ -343,76 +343,76 @@ impl Creation {
         let mut back = false;
         let mut prepare = false;
         let busy = self.worker.is_some();
-        egui::Window::new("Créer — assistant guidé").open(&mut open).collapsible(false).default_size([760.0,650.0]).min_size([520.0,400.0]).show(ctx,|ui|{
+        egui::Window::new(crate::i18n::text("Créer — assistant guidé")).id(egui::Id::unique("Créer — assistant guidé")).open(&mut open).collapsible(false).default_size([760.0,650.0]).min_size([520.0,400.0]).show(ctx,|ui|{
             let steps=Guide::steps(self.kind);self.guide.step=self.guide.step.min(steps.len()-1);let current=steps[self.guide.step];
-            ui.heading(format!("Étape {} sur {} — {}",self.guide.step+1,steps.len(),current.title()));
-            ui.horizontal_wrapped(|ui|{for (i,step) in steps.iter().enumerate(){let text=format!("{} {}",i+1,step.title());ui.label(if i==self.guide.step{egui::RichText::new(text).strong()}else{egui::RichText::new(text).weak()});}});ui.separator();
+            ui.heading(crate::i18n::text(format!("Étape {} sur {} — {}",self.guide.step+1,steps.len(),crate::i18n::text(current.title()))));
+            ui.horizontal_wrapped(|ui|{for (i,step) in steps.iter().enumerate(){let text=format!("{} {}",i+1,crate::i18n::text(step.title()));ui.label(if i==self.guide.step{egui::RichText::new(text).strong()}else{egui::RichText::new(text).weak()});}});ui.separator();
             let target_pack=pack.filter(|_|!self.guide.new_pack);
             egui::ScrollArea::vertical().id_salt("creation-step").max_height((ui.available_height()-200.0).max(140.0)).show(ui,|ui|{
                 ui.add_enabled_ui(!busy,|ui|match current {
                     Step::Type=>{
-                        ui.label("Que souhaitez-vous ajouter ? Choisissez le type, puis donnez un nom court au fichier. Les étapes suivantes vous aideront à relier le modèle et ses paramètres.");
-                        egui::ComboBox::from_id_salt("creation-kind").selected_text(self.kind.label()).show_ui(ui,|ui|{for kind in Kind::ALL {if ui.selectable_value(&mut self.kind,kind,kind.label()).changed(){self.fields.clear();self.loaded_path=None;self.guide=Guide::default();self.prepared=None;self.error=None;}}});
+                        ui.label(crate::i18n::text("Que souhaitez-vous ajouter ? Choisissez le type, puis donnez un nom court au fichier. Les étapes suivantes vous aideront à relier le modèle et ses paramètres."));
+                        egui::ComboBox::from_id_salt("creation-kind").selected_text(crate::i18n::text(self.kind.label())).show_ui(ui,|ui|{for kind in Kind::ALL {if ui.selectable_value(&mut self.kind,kind,crate::i18n::text(kind.label())).changed(){self.fields.clear();self.loaded_path=None;self.guide=Guide::default();self.prepared=None;self.error=None;}}});
                         if self.kind!=Kind::Pack {
-                            ui.horizontal(|ui|{ui.label("Nom du fichier, sans préfixe ni extension");ui.text_edit_singleline(&mut self.name);});
-                            ui.weak("Exemple : transit → vehicle_transit.dynx. Utilisez des lettres, chiffres, tirets ou underscores.");
-                            if pack.is_some(){ui.horizontal(|ui|{ui.label("Sous-dossier facultatif");ui.text_edit_singleline(&mut self.folder);});if self.kind.has_model(){ui.checkbox(&mut self.guide.new_pack,"Créer un nouveau pack au lieu d’ajouter au pack ouvert");}}
+                            ui.horizontal(|ui|{ui.label(crate::i18n::text("Nom du fichier, sans préfixe ni extension"));ui.text_edit_singleline(&mut self.name);});
+                            ui.weak(crate::i18n::text("Exemple : transit → vehicle_transit.dynx. Utilisez des lettres, chiffres, tirets ou underscores."));
+                            if pack.is_some(){ui.horizontal(|ui|{ui.label(crate::i18n::text("Sous-dossier facultatif"));ui.text_edit_singleline(&mut self.folder);});if self.kind.has_model(){ui.checkbox(&mut self.guide.new_pack,crate::i18n::text("Créer un nouveau pack au lieu d’ajouter au pack ouvert"));}}
                             if let Ok(path)=self.path(){ui.monospace(path.display().to_string());}
                         }
                         if self.kind==Kind::Pack || (self.kind.has_model()&&(pack.is_none()||self.guide.new_pack)) {
-                            ui.separator();ui.label("Un nouveau pack sera préparé. Vous choisirez où le sauvegarder avec File → Exporter.");
+                            ui.separator();ui.label(crate::i18n::text("Un nouveau pack sera préparé. Vous choisirez où le sauvegarder avec File → Exporter."));
                             for (label,value) in [("Nom interne du pack",&mut self.pack_name),("Version du pack",&mut self.version),("Version des fichiers DynamX (DcFileVersion)",&mut self.file_version),("Description du pack",&mut self.description)]{ui.horizontal(|ui|{ui.label(label);ui.text_edit_singleline(value);});}
-                            ui.weak("Le nom interne sert aux références entre configurations : choisissez un identifiant sans espace ni point. DcFileVersion doit correspondre à la version de DynamX visée.");
+                            ui.weak(crate::i18n::text("Le nom interne sert aux références entre configurations : choisissez un identifiant sans espace ni point. DcFileVersion doit correspondre à la version de DynamX visée."));
                         }else{ui.weak(if pack.is_some(){"Les fichiers seront ajoutés au pack ouvert lors de la création, puis sauvegardés à l’export."}else{"Cette configuration sera créée seule ; File → Exporter permettra de l’enregistrer."});}
                     }
                     Step::Assets=>{
-                        ui.label("Choisir un OBJ avec ses MTL et textures, ou un glTF avec ses fichiers BIN et images. Le glTF nécessite DynamX bêta ; le GLB n’est pas accepté.");
+                        ui.label(crate::i18n::text("Choisir un OBJ avec ses MTL et textures, ou un glTF avec ses fichiers BIN et images. Le glTF nécessite DynamX bêta ; le GLB n’est pas accepté."));
                         self.guide.model.ui(ui,target_pack,"object-model");
-                        if let Ok(path)=self.path(){if let Some(model)=self.guide.model.path(&guided::folder(&path)){ui.separator();ui.label("Chemin du modèle dans le pack après import");ui.monospace(model.display().to_string());}}
-                        ui.weak("Vos originaux ne sont pas modifiés. Les dépendances seront vérifiées et leurs chemins réécrits automatiquement avant la création.");
+                        if let Ok(path)=self.path(){if let Some(model)=self.guide.model.path(&guided::folder(&path)){ui.separator();ui.label(crate::i18n::text("Chemin du modèle dans le pack après import"));ui.monospace(model.display().to_string());}}
+                        ui.weak(crate::i18n::text("Vos originaux ne sont pas modifiés. Les dépendances seront vérifiées et leurs chemins réécrits automatiquement avant la création."));
                     }
                     Step::Properties=>{
-                        ui.label("Ces propriétés décrivent votre objet. Les valeurs proposées sont un point de départ, pas un réglage définitif : adaptez notamment la masse et les dimensions. Passez la souris sur un nom pour lire son explication.");
-                        if ui.checkbox(&mut self.optional,"Afficher aussi les paramètres facultatifs ayant une valeur par défaut").changed(){self.loaded_path=None;}
+                        ui.label(crate::i18n::text("Ces propriétés décrivent votre objet. Les valeurs proposées sont un point de départ, pas un réglage définitif : adaptez notamment la masse et les dimensions. Passez la souris sur un nom pour lire son explication."));
+                        if ui.checkbox(&mut self.optional,crate::i18n::text("Afficher aussi les paramètres facultatifs ayant une valeur par défaut")).changed(){self.loaded_path=None;}
                         if let Ok(path)=self.path(){self.refresh(catalog,&path);guided::fields_ui(ui,&mut self.fields,catalog,&path,self.kind.has_model());}
-                        ui.checkbox(&mut self.guide.allow_incomplete,"Continuer en brouillon si des paramètres restent à compléter");
-                        if self.guide.allow_incomplete{ui.colored_label(egui::Color32::YELLOW,"Les erreurs restantes bloqueront l’export. Vous pourrez les corriger dans l’éditeur.");}
+                        ui.checkbox(&mut self.guide.allow_incomplete,crate::i18n::text("Continuer en brouillon si des paramètres restent à compléter"));
+                        if self.guide.allow_incomplete{ui.colored_label(egui::Color32::YELLOW,crate::i18n::text("Les erreurs restantes bloqueront l’export. Vous pourrez les corriger dans l’éditeur."));}
                     }
                     Step::Assembly=>self.guide.assembly_ui(ui,catalog,target_pack,self.kind),
                     Step::Summary=>{
-                        ui.label("Vérifiez ce qui sera créé. Rien n’est encore ajouté au pack. Revenez aux étapes précédentes pour corriger un fichier, une position ou une propriété.");
-                        if self.kind.has_wheels(){if self.guide.wheel_mode==guided::WheelMode::Later{ui.colored_label(egui::Color32::YELLOW,"Création sans roues : le véhicule restera à compléter.");}
-                        if self.guide.engine_mode==guided::EngineMode::Later{ui.colored_label(egui::Color32::YELLOW,"Création sans moteur : le véhicule ne sera pas prêt à rouler.");}
-                        if self.guide.engine_mode==guided::EngineMode::New{ui.weak("Le moteur et ses rapports sont des réglages de départ : adaptez-les au véhicule avant un test en jeu.");}}
-                        ui.weak("Après création, ouvrez l’aperçu 3D pour vérifier les textures et ajuster les positions. Testez ensuite le comportement dans DynamX.");
+                        ui.label(crate::i18n::text("Vérifiez ce qui sera créé. Rien n’est encore ajouté au pack. Revenez aux étapes précédentes pour corriger un fichier, une position ou une propriété."));
+                        if self.kind.has_wheels(){if self.guide.wheel_mode==guided::WheelMode::Later{ui.colored_label(egui::Color32::YELLOW,crate::i18n::text("Création sans roues : le véhicule restera à compléter."));}
+                        if self.guide.engine_mode==guided::EngineMode::Later{ui.colored_label(egui::Color32::YELLOW,crate::i18n::text("Création sans moteur : le véhicule ne sera pas prêt à rouler."));}
+                        if self.guide.engine_mode==guided::EngineMode::New{ui.weak(crate::i18n::text("Le moteur et ses rapports sont des réglages de départ : adaptez-les au véhicule avant un test en jeu."));}}
+                        ui.weak(crate::i18n::text("Après création, ouvrez l’aperçu 3D pour vérifier les textures et ajuster les positions. Testez ensuite le comportement dans DynamX."));
                         if let Some(prepared)=&self.prepared {match prepared {
-                            Created::Pack{name,..}=>{ui.label(format!("Nouveau pack : {name}"));}
+                            Created::Pack{name,..}=>{ui.label(crate::i18n::text(format!("Nouveau pack : {name}")));}
                             Created::Configuration{path,..}=>{ui.monospace(path.display().to_string());}
                             Created::Bundle{primary,configurations,assets,new_pack}=>{
-                                if let Some((_,name))=new_pack{ui.label(format!("Nouveau pack : {name}"));}ui.label(format!("Objet principal : {}",primary.display()));
-                                ui.label(format!("{} configuration(s), {} ressource(s), {:.1} Mio",configurations.len(),assets.len(),assets.values().map(Vec::len).sum::<usize>() as f64/(1024.0*1024.0)));
-                                ui.collapsing("Configurations",|ui|{for (path,document) in configurations{ui.collapsing(path.display().to_string(),|ui|{ui.monospace(document.source());});}});
-                                ui.collapsing("Ressources importées",|ui|{for path in assets.keys(){ui.monospace(path.display().to_string());}});
+                                if let Some((_,name))=new_pack{ui.label(crate::i18n::text(format!("Nouveau pack : {name}")));}ui.label(crate::i18n::text(format!("Objet principal : {}",primary.display())));
+                                ui.label(crate::i18n::text(format!("{} configuration(s), {} ressource(s), {:.1} Mio",configurations.len(),assets.len(),assets.values().map(Vec::len).sum::<usize>() as f64/(1024.0*1024.0))));
+                                ui.collapsing(crate::i18n::text("Configurations"),|ui|{for (path,document) in configurations{ui.collapsing(path.display().to_string(),|ui|{ui.monospace(document.source());});}});
+                                ui.collapsing(crate::i18n::text("Ressources importées"),|ui|{for path in assets.keys(){ui.monospace(path.display().to_string());}});
                             }
                         }}
-                        if !busy&&self.prepared.is_none()&&ui.button("Vérifier les fichiers et préparer la création").clicked(){prepare=true;}
+                        if !busy&&self.prepared.is_none()&&ui.button(crate::i18n::text("Vérifier les fichiers et préparer la création")).clicked(){prepare=true;}
                     }
                 });
             });
-            if busy{ui.horizontal(|ui|{ui.spinner();ui.label("Lecture des fichiers, vérification des dépendances et préparation…");});}
+            if busy{ui.horizontal(|ui|{ui.spinner();ui.label(crate::i18n::text("Lecture des fichiers, vérification des dépendances et préparation…"));});}
             let allowed=(self.kind!=Kind::Pack&&pack.is_some()&&!self.guide.new_pack)||can_replace;
-            if !allowed{ui.colored_label(egui::Color32::YELLOW,"Enregistrez ou annulez les modifications avant de créer un autre pack.");}
+            if !allowed{ui.colored_label(egui::Color32::YELLOW,crate::i18n::text("Enregistrez ou annulez les modifications avant de créer un autre pack."));}
             let error=self.step_error(current,catalog,pack);
             if error.is_some()||self.error.is_some(){egui::ScrollArea::vertical().id_salt("creation-errors").max_height(110.0).show(ui,|ui|{
-                if let Some(message)=&error{ui.colored_label(egui::Color32::LIGHT_RED,message);}
-                if let Some(message)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,message);}
+                if let Some(message)=&error{ui.colored_label(egui::Color32::LIGHT_RED,crate::i18n::text(message));}
+                if let Some(message)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,crate::i18n::text(message));}
             });}
             ui.separator();ui.horizontal(|ui|{
-                if ui.add_enabled(!busy&&self.guide.step>0,egui::Button::new("← Précédent")).clicked(){back=true;}
+                if ui.add_enabled(!busy&&self.guide.step>0,egui::Button::new(crate::i18n::text("← Précédent"))).clicked(){back=true;}
                 if current==Step::Summary {
-                    if ui.add_enabled(!busy&&allowed&&self.prepared.is_some(),egui::Button::new("Créer dans l’éditeur")).clicked(){if let Some(prepared)=self.prepared.take(){action=Action::Create(prepared);}}
-                }else if ui.add_enabled(!busy&&allowed&&error.is_none(),egui::Button::new("Suivant →")).clicked(){next=true;}
-                if ui.button("Annuler").clicked(){action=Action::Close;}
+                    if ui.add_enabled(!busy&&allowed&&self.prepared.is_some(),egui::Button::new(crate::i18n::text("Créer dans l’éditeur"))).clicked(){if let Some(prepared)=self.prepared.take(){action=Action::Create(prepared);}}
+                }else if ui.add_enabled(!busy&&allowed&&error.is_none(),egui::Button::new(crate::i18n::text("Suivant →"))).clicked(){next=true;}
+                if ui.button(crate::i18n::text("Annuler")).clicked(){action=Action::Close;}
             });
         });
         if back {
@@ -455,21 +455,21 @@ impl Manager {
     pub fn show(&mut self, ctx: &egui::Context, paths: &[PathBuf]) -> ManageAction {
         let mut open = true;
         let mut action = ManageAction::None;
-        egui::Window::new("Gérer les configurations").open(&mut open).default_width(540.0).collapsible(false).show(ctx,|ui|{
-            ui.label("Les ajouts et suppressions seront appliqués lors de l’export du pack.");
-            if ui.button("+ Créer une configuration").clicked(){action=ManageAction::Add;}
-            if ui.button("Importer un fichier .dynx").clicked(){
-                if let Some(path)=rfd::FileDialog::new().add_filter("Configuration DynamX",&["dynx"]).pick_file(){action=ManageAction::Import(path);}
+        egui::Window::new(crate::i18n::text("Gérer les configurations")).id(egui::Id::unique("Gérer les configurations")).open(&mut open).default_width(540.0).collapsible(false).show(ctx,|ui|{
+            ui.label(crate::i18n::text("Les ajouts et suppressions seront appliqués lors de l’export du pack."));
+            if ui.button(crate::i18n::text("+ Créer une configuration")).clicked(){action=ManageAction::Add;}
+            if ui.button(crate::i18n::text("Importer un fichier .dynx")).clicked(){
+                if let Some(path)=rfd::FileDialog::new().add_filter(crate::i18n::text("Configuration DynamX"),&["dynx"]).pick_file(){action=ManageAction::Import(path);}
             }
-            if let Some(error)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,error);}
+            if let Some(error)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,crate::i18n::text(error));}
             egui::ScrollArea::vertical().max_height(330.0).show(ui,|ui|{for path in paths{ui.push_id(path,|ui|{ui.horizontal(|ui|{
-                ui.label(crate::navigation::config_label(path)).on_hover_text(path.display().to_string());
-                if path!=Path::new("pack_info.dynx") && ui.small_button("Supprimer").clicked(){self.confirm=Some(path.clone());}
+                ui.label(crate::navigation::config_label(path)).on_hover_text(crate::i18n::text(path.display().to_string()));
+                if path!=Path::new("pack_info.dynx") && ui.small_button(crate::i18n::text("Supprimer")).clicked(){self.confirm=Some(path.clone());}
             });});}});
             if let Some(path)=self.confirm.clone(){
-                ui.separator();ui.colored_label(egui::Color32::YELLOW,format!("Supprimer {} de ce pack ? Ses modifications en mémoire seront abandonnées. Les références dans les autres fichiers ne seront pas modifiées.",path.display()));
-                ui.horizontal(|ui|{if ui.button("Confirmer la suppression").clicked(){action=ManageAction::Delete(path);self.confirm=None;}
-                    if ui.button("Conserver").clicked(){self.confirm=None;}});
+                ui.separator();ui.colored_label(egui::Color32::YELLOW,crate::i18n::text(format!("Supprimer {} de ce pack ? Ses modifications en mémoire seront abandonnées. Les références dans les autres fichiers ne seront pas modifiées.",path.display())));
+                ui.horizontal(|ui|{if ui.button(crate::i18n::text("Confirmer la suppression")).clicked(){action=ManageAction::Delete(path);self.confirm=None;}
+                    if ui.button(crate::i18n::text("Conserver")).clicked(){self.confirm=None;}});
             }
         });
         if !open {

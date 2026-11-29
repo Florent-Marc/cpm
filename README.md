@@ -15,6 +15,8 @@ Les [releases](https://github.com/Florent-Marc/cpm/releases) proposent un instal
 
 ## Fonctionnalités
 
+- Interface en français, anglais et russe, avec choix mémorisé dans **Aide → Langue / Language / Язык**. Les paramètres et les fichiers des packs restent inchangés.
+
 - Import de dossiers de packs et d'archives ZIP, DNXPACK ou RAR non chiffrées.
 - Navigation par catégories et sections, recherche dans le pack et historique annuler/rétablir par fichier.
 - Champs adaptés aux types, descriptions au survol, diagnostic cliquable des paramètres et références.

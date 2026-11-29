@@ -77,8 +77,8 @@ impl ModelChoice {
     }
     pub fn ui(&mut self, ui: &mut egui::Ui, pack: Option<&Pack>, id: &str) {
         ui.push_id(id, |ui| {
-            ui.colored_label(egui::Color32::YELLOW, "glTF : utilisez-vous bien la version bêta de DynamX ? Sans confirmation, l’ajout de modèles .gltf est désactivé. GLB non accepté.");
-            ui.checkbox(&mut self.files.dynamx_beta_confirmed, "Oui, j’utilise DynamX bêta (autoriser le glTF)");
+            ui.colored_label(egui::Color32::YELLOW,crate::i18n::text("glTF : utilisez-vous bien la version bêta de DynamX ? Sans confirmation, l’ajout de modèles .gltf est désactivé. GLB non accepté."));
+            ui.checkbox(&mut self.files.dynamx_beta_confirmed,crate::i18n::text("Oui, j’utilise DynamX bêta (autoriser le glTF)"));
             let beta = self.files.dynamx_beta_confirmed;
             if let Some(pack) = pack {
                 egui::ComboBox::from_id_salt("existing-model").selected_text(self.existing.as_ref().map(|p|p.display().to_string()).unwrap_or("Choisir un modèle déjà dans le pack…".into())).show_ui(ui,|ui|{
@@ -90,25 +90,25 @@ impl ModelChoice {
             }
             if ui.button(if beta {"Choisir un fichier OBJ ou glTF…"}else{"Choisir un fichier OBJ…"}).clicked(){
                 let extensions: &[&str] = if beta {&["obj","gltf"]}else{&["obj"]};
-                if let Some(path)=rfd::FileDialog::new().add_filter("Modèle 3D",extensions).pick_file(){self.existing=None;self.files=ModelFiles {obj:Some(path),dynamx_beta_confirmed:beta,..Default::default()};}
+                if let Some(path)=rfd::FileDialog::new().add_filter(crate::i18n::text("Modèle 3D"),extensions).pick_file(){self.existing=None;self.files=ModelFiles {obj:Some(path),dynamx_beta_confirmed:beta,..Default::default()};}
             }
             if let Some(path)=&self.files.obj {ui.monospace(path.display().to_string());}
             if self.files.obj.is_some(){
                 let gltf=self.files.obj.as_ref().is_some_and(|p|p.extension().is_some_and(|e|e.eq_ignore_ascii_case("gltf")));
                 if gltf {
-                    ui.label("Le glTF contient ses matériaux. Ajouter les buffers .bin et les images référencées ; les fichiers intégrés en base64 n’ont pas à être sélectionnés. Aperçu statique sans animations ni rendu PBR complet.");
-                    if ui.button("Ajouter les buffers BIN…").clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter("Buffers glTF",&["bin"]).pick_files(){for path in paths {if !self.files.materials.contains(&path){self.files.materials.push(path);}}}}
+                    ui.label(crate::i18n::text("Le glTF contient ses matériaux. Ajouter les buffers .bin et les images référencées ; les fichiers intégrés en base64 n’ont pas à être sélectionnés. Aperçu statique sans animations ni rendu PBR complet."));
+                    if ui.button(crate::i18n::text("Ajouter les buffers BIN…")).clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter(crate::i18n::text("Buffers glTF"),&["bin"]).pick_files(){for path in paths {if !self.files.materials.contains(&path){self.files.materials.push(path);}}}}
                     file_list(ui,&mut self.files.materials,"buffers");
                 } else {
-                    ui.checkbox(&mut self.files.untextured,"Importer sans matériaux ni textures");
+                    ui.checkbox(&mut self.files.untextured,crate::i18n::text("Importer sans matériaux ni textures"));
                     if !self.files.untextured {
-                        ui.label("Le MTL décrit les matériaux. Sélectionner tous les MTL et toutes les images de cet OBJ.");
-                        if ui.button("Ajouter un ou plusieurs MTL…").clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter("Matériaux MTL",&["mtl","mlt"]).pick_files(){for path in paths {if !self.files.materials.contains(&path){self.files.materials.push(path);}}}}
+                        ui.label(crate::i18n::text("Le MTL décrit les matériaux. Sélectionner tous les MTL et toutes les images de cet OBJ."));
+                        if ui.button(crate::i18n::text("Ajouter un ou plusieurs MTL…")).clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter(crate::i18n::text("Matériaux MTL"),&["mtl","mlt"]).pick_files(){for path in paths {if !self.files.materials.contains(&path){self.files.materials.push(path);}}}}
                         file_list(ui,&mut self.files.materials,"mtls");
                     }
                 }
                 if gltf || !self.files.untextured {
-                    if ui.button("Ajouter des textures…").clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter("Textures",&["png","jpg","jpeg","tga","bmp"]).pick_files(){for path in paths {if !self.files.textures.contains(&path){self.files.textures.push(path);}}}}
+                    if ui.button(crate::i18n::text("Ajouter des textures…")).clicked(){if let Some(paths)=rfd::FileDialog::new().add_filter(crate::i18n::text("Textures"),&["png","jpg","jpeg","tga","bmp"]).pick_files(){for path in paths {if !self.files.textures.contains(&path){self.files.textures.push(path);}}}}
                     file_list(ui,&mut self.files.textures,"textures");
                 }
             }
@@ -117,14 +117,17 @@ impl ModelChoice {
 }
 fn file_list(ui: &mut egui::Ui, files: &mut Vec<PathBuf>, id: &str) {
     let mut remove = None;
-    ui.label(format!("{} fichier(s) sélectionné(s)", files.len()));
+    ui.label(crate::i18n::text(format!(
+        "{} fichier(s) sélectionné(s)",
+        files.len()
+    )));
     egui::ScrollArea::vertical()
         .id_salt(id)
         .max_height(100.0)
         .show(ui, |ui| {
             for (i, path) in files.iter().enumerate() {
                 ui.horizontal(|ui| {
-                    if ui.small_button("×").clicked() {
+                    if ui.small_button(crate::i18n::text("×")).clicked() {
                         remove = Some(i);
                     }
                     ui.label(path.display().to_string());
@@ -264,21 +267,33 @@ impl Guide {
     ) {
         let paths = pack.map(Pack::configs).unwrap_or_default();
         if kind.has_wheels() {
-            ui.heading("Roues");
-            ui.label("Une configuration de roue décrit le modèle du pneu et sa suspension. Chaque emplacement du véhicule indique sa position et son rôle.");
+            ui.heading(crate::i18n::text("Roues"));
+            ui.label(crate::i18n::text("Une configuration de roue décrit le modèle du pneu et sa suspension. Chaque emplacement du véhicule indique sa position et son rôle."));
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.wheel_mode, WheelMode::Later, "Plus tard");
-                ui.selectable_value(&mut self.wheel_mode, WheelMode::Existing, "Roue du pack");
+                ui.selectable_value(
+                    &mut self.wheel_mode,
+                    WheelMode::Later,
+                    crate::i18n::text("Plus tard"),
+                );
+                ui.selectable_value(
+                    &mut self.wheel_mode,
+                    WheelMode::Existing,
+                    crate::i18n::text("Roue du pack"),
+                );
                 ui.selectable_value(
                     &mut self.wheel_mode,
                     WheelMode::Import,
-                    "Importer une configuration",
+                    crate::i18n::text("Importer une configuration"),
                 );
-                ui.selectable_value(&mut self.wheel_mode, WheelMode::New, "Créer une roue");
+                ui.selectable_value(
+                    &mut self.wheel_mode,
+                    WheelMode::New,
+                    crate::i18n::text("Créer une roue"),
+                );
             });
             match self.wheel_mode {
                 WheelMode::Later => {
-                    ui.weak("Le véhicule sera créé sans roues. Vous pourrez les ajouter ensuite ; il ne sera pas prêt à rouler.");
+                    ui.weak(crate::i18n::text("Le véhicule sera créé sans roues. Vous pourrez les ajouter ensuite ; il ne sera pas prêt à rouler."));
                 }
                 WheelMode::Existing => {
                     configuration_combo(
@@ -293,11 +308,13 @@ impl Guide {
                 WheelMode::Import | WheelMode::New => {
                     if self.wheel_mode == WheelMode::Import {
                         if ui
-                            .button("Choisir une configuration de roue .dynx…")
+                            .button(crate::i18n::text(
+                                "Choisir une configuration de roue .dynx…",
+                            ))
                             .clicked()
                         {
                             if let Some(path) = rfd::FileDialog::new()
-                                .add_filter("Configuration DynamX", &["dynx"])
+                                .add_filter(crate::i18n::text("Configuration DynamX"), &["dynx"])
                                 .pick_file()
                             {
                                 self.wheel_name = path
@@ -312,10 +329,10 @@ impl Guide {
                         if let Some(path) = &self.wheel_import {
                             ui.monospace(path.display().to_string());
                         }
-                        ui.weak("Si son modèle est déjà dans le pack, il sera réutilisé. Sinon, sélectionnez aussi son OBJ, son MTL et ses textures ci-dessous.");
+                        ui.weak(crate::i18n::text("Si son modèle est déjà dans le pack, il sera réutilisé. Sinon, sélectionnez aussi son OBJ, son MTL et ses textures ci-dessous."));
                     }
                     ui.horizontal(|ui| {
-                        ui.label("Nom du fichier de roue");
+                        ui.label(crate::i18n::text("Nom du fichier de roue"));
                         ui.text_edit_singleline(&mut self.wheel_name);
                     });
                     if let Ok(path) = named_path("wheel", &self.wheel_name) {
@@ -328,13 +345,13 @@ impl Guide {
                     }
                     self.wheel_model.ui(ui, pack, "wheel-model");
                     if self.wheel_mode == WheelMode::New {
-                        ui.collapsing("Dimensions, freinage et suspension de la roue",|ui|{ui.weak("Valeurs de départ à adapter à votre modèle et à tester dans DynamX. Radius et Width décrivent la roue physique ; ScaleModifier règle la taille du modèle OBJ.");if let Ok(path)=named_path("wheel",&self.wheel_name){fields_ui(ui,&mut self.wheel_fields,catalog,&path,true);}});
+                        ui.collapsing(crate::i18n::text("Dimensions, freinage et suspension de la roue"),|ui|{ui.weak(crate::i18n::text("Valeurs de départ à adapter à votre modèle et à tester dans DynamX. Radius et Width décrivent la roue physique ; ScaleModifier règle la taille du modèle OBJ."));if let Ok(path)=named_path("wheel",&self.wheel_name){fields_ui(ui,&mut self.wheel_fields,catalog,&path,true);}});
                     }
                 }
             }
             if self.wheel_mode != WheelMode::Later {
                 ui.separator();
-                ui.weak("Positions proposées pour démarrer : adaptez-les aux dimensions de votre OBJ. X = gauche/droite, Y = avant/arrière, Z = hauteur ; vous pourrez aussi utiliser les flèches 3D après création.");
+                ui.weak(crate::i18n::text("Positions proposées pour démarrer : adaptez-les aux dimensions de votre OBJ. X = gauche/droite, Y = avant/arrière, Z = hauteur ; vous pourrez aussi utiliser les flèches 3D après création."));
                 let mut remove = None;
                 for (i, row) in self.rows.iter_mut().enumerate() {
                     ui.push_id(("wheel", i), |ui| {
@@ -342,9 +359,9 @@ impl Guide {
                             .default_open(true)
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label("Nom de section");
+                                    ui.label(crate::i18n::text("Nom de section"));
                                     ui.text_edit_singleline(&mut row.name);
-                                    if ui.small_button("Retirer").clicked() {
+                                    if ui.small_button(crate::i18n::text("Retirer")).clicked() {
                                         remove = Some(i);
                                     }
                                 });
@@ -358,14 +375,17 @@ impl Guide {
                                     "Même roue que les autres",
                                 );
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.checkbox(&mut row.driving, "Motrice");
-                                    ui.checkbox(&mut row.right, "Côté droit");
-                                    ui.checkbox(&mut row.steering, "Directrice");
-                                    ui.checkbox(&mut row.handbrake, "Frein à main");
+                                    ui.checkbox(&mut row.driving, crate::i18n::text("Motrice"));
+                                    ui.checkbox(&mut row.right, crate::i18n::text("Côté droit"));
+                                    ui.checkbox(&mut row.steering, crate::i18n::text("Directrice"));
+                                    ui.checkbox(
+                                        &mut row.handbrake,
+                                        crate::i18n::text("Frein à main"),
+                                    );
                                 });
                                 if row.steering {
                                     ui.horizontal(|ui| {
-                                        ui.label("Angle maximal de braquage");
+                                        ui.label(crate::i18n::text("Angle maximal de braquage"));
                                         number_ui(ui, &mut row.max_turn);
                                     });
                                 }
@@ -375,7 +395,10 @@ impl Guide {
                 if let Some(i) = remove {
                     self.rows.remove(i);
                 }
-                if ui.button("+ Ajouter un emplacement de roue").clicked() {
+                if ui
+                    .button(crate::i18n::text("+ Ajouter un emplacement de roue"))
+                    .clicked()
+                {
                     let mut n = self.rows.len() + 1;
                     while self
                         .rows
@@ -397,23 +420,29 @@ impl Guide {
                 }
             }
             ui.separator();
-            ui.heading("Moteur");
+            ui.heading(crate::i18n::text("Moteur"));
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.engine_mode, EngineMode::Later, "Plus tard");
+                ui.selectable_value(
+                    &mut self.engine_mode,
+                    EngineMode::Later,
+                    crate::i18n::text("Plus tard"),
+                );
                 ui.selectable_value(
                     &mut self.engine_mode,
                     EngineMode::Existing,
-                    "Moteur du pack",
+                    crate::i18n::text("Moteur du pack"),
                 );
                 ui.selectable_value(
                     &mut self.engine_mode,
                     EngineMode::New,
-                    "Créer un moteur de base",
+                    crate::i18n::text("Créer un moteur de base"),
                 );
             });
             match self.engine_mode {
                 EngineMode::Later => {
-                    ui.weak("Sans moteur, ce véhicule ne sera pas prêt à rouler.");
+                    ui.weak(crate::i18n::text(
+                        "Sans moteur, ce véhicule ne sera pas prêt à rouler.",
+                    ));
                 }
                 EngineMode::Existing => configuration_combo(
                     ui,
@@ -425,7 +454,7 @@ impl Guide {
                 ),
                 EngineMode::New => {
                     ui.horizontal(|ui| {
-                        ui.label("Nom du fichier moteur");
+                        ui.label(crate::i18n::text("Nom du fichier moteur"));
                         ui.text_edit_singleline(&mut self.engine_name);
                     });
                     if let Ok(path) = named_path("engine", &self.engine_name) {
@@ -437,10 +466,10 @@ impl Guide {
                         );
                         fields_ui(ui, &mut self.engine_fields, catalog, &path, false);
                     }
-                    ui.weak("Une courbe et une boîte de vitesses de départ seront créées. Ajustez leurs valeurs dans la configuration du moteur, puis testez en jeu.");
+                    ui.weak(crate::i18n::text("Une courbe et une boîte de vitesses de départ seront créées. Ajustez leurs valeurs dans la configuration du moteur, puis testez en jeu."));
                 }
             }
-            ui.label("Sons (facultatif)");
+            ui.label(crate::i18n::text("Sons (facultatif)"));
             configuration_combo(
                 ui,
                 "sounds-shared",
@@ -452,20 +481,26 @@ impl Guide {
         }
         if kind.is_vehicle() {
             ui.separator();
-            ui.checkbox(&mut self.seat, "Ajouter un siège conducteur");
+            ui.checkbox(
+                &mut self.seat,
+                crate::i18n::text("Ajouter un siège conducteur"),
+            );
             if self.seat {
                 vector_ui(ui, "Position du conducteur", &mut self.seat_position);
-                ui.weak("Placez le siège dans l’habitacle ; la position de départ doit être ajustée au modèle.");
+                ui.weak(crate::i18n::text("Placez le siège dans l’habitacle ; la position de départ doit être ajustée au modèle."));
             }
-            ui.checkbox(&mut self.steering, "Déclarer une pièce de volant");
+            ui.checkbox(
+                &mut self.steering,
+                crate::i18n::text("Déclarer une pièce de volant"),
+            );
             if self.steering {
                 ui.horizontal(|ui| {
-                    ui.label("Nom de la pièce dans l’OBJ");
+                    ui.label(crate::i18n::text("Nom de la pièce dans l’OBJ"));
                     ui.text_edit_singleline(&mut self.steering_object);
                 });
-                ui.label(
+                ui.label(crate::i18n::text(
                     "Laisser la Position vide pour conserver le placement du volant dans l’OBJ.",
-                );
+                ));
                 vector_ui(
                     ui,
                     "Position manuelle (facultative)",
@@ -475,9 +510,12 @@ impl Guide {
         }
         if kind.has_collisions() {
             ui.separator();
-            ui.checkbox(&mut self.collision, "Ajouter une boîte de collision simple");
+            ui.checkbox(
+                &mut self.collision,
+                crate::i18n::text("Ajouter une boîte de collision simple"),
+            );
             if self.collision {
-                ui.label("La boîte sert de point de départ : ses dimensions sont des demi-dimensions. Ajustez-la ensuite dans l’aperçu 3D.");
+                ui.label(crate::i18n::text("La boîte sert de point de départ : ses dimensions sont des demi-dimensions. Ajustez-la ensuite dans l’aperçu 3D."));
                 vector_ui(ui, "Centre de la boîte", &mut self.collision_position);
                 vector_ui(ui, "Demi-dimensions", &mut self.collision_scale);
             }
@@ -609,13 +647,13 @@ pub(super) fn fields_ui(
                 } else {
                     text
                 })
-                .on_hover_text(format!(
+                .on_hover_text(crate::i18n::text(format!(
                     "{}\n{}",
                     definition
                         .map(|d| d.description.as_str())
                         .unwrap_or("Paramètre personnalisé"),
                     errors.join("\n")
-                ));
+                )));
                 crate::parameter_input::input(ui, value, definition, color);
             });
         });

@@ -79,18 +79,18 @@ impl Browser {
         }
         let mut open = true;
         let mut selected = None;
-        egui::Window::new("Modèles OBJ / glTF du pack").open(&mut open).default_size([500.0,420.0]).show(ctx,|ui|{
-            ui.text_edit_singleline(&mut self.filter);ui.weak("Seul le modèle choisi est chargé en 3D. Les configurations assemblent aussi leurs roues et leur volant.");
+        egui::Window::new(crate::i18n::text("Modèles OBJ / glTF du pack")).id(egui::Id::unique("Modèles OBJ / glTF du pack")).open(&mut open).default_size([500.0,420.0]).show(ctx,|ui|{
+            ui.text_edit_singleline(&mut self.filter);ui.weak(crate::i18n::text("Seul le modèle choisi est chargé en 3D. Les configurations assemblent aussi leurs roues et leur volant."));
             if self.receiver.is_some(){ui.spinner();}
-            if let Some(error)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,error);}
+            if let Some(error)=&self.error{ui.colored_label(egui::Color32::LIGHT_RED,crate::i18n::text(error));}
             let query=self.filter.to_lowercase();
             egui::ScrollArea::vertical().show(ui,|ui|{
                 for (path,configs) in &self.models {
                     if !path.to_string_lossy().to_lowercase().contains(&query)&&!configs.iter().any(|(_,p)|p.to_string_lossy().to_lowercase().contains(&query)){continue;}
                     egui::CollapsingHeader::new(path.file_name().unwrap_or_default().to_string_lossy()).id_salt(path).show(ui,|ui|{
                         ui.weak(path.display().to_string());
-                        if ui.button("Aperçu du modèle seul").clicked(){selected=Some(Selection::Asset(path.clone()));}
-                        for (index,config) in configs {if ui.button(crate::navigation::config_label(config)).on_hover_text(config.display().to_string()).clicked(){selected=Some(Selection::Config(*index));}}
+                        if ui.button(crate::i18n::text("Aperçu du modèle seul")).clicked(){selected=Some(Selection::Asset(path.clone()));}
+                        for (index,config) in configs {if ui.button(crate::navigation::config_label(config)).on_hover_text(crate::i18n::text(config.display().to_string())).clicked(){selected=Some(Selection::Config(*index));}}
                     });
                 }
             });

@@ -154,7 +154,7 @@ impl ExportDialog {
             self.review = None;
         }
         let busy = self.busy();
-        egui::Window::new("Exporter le pack")
+        egui::Window::new(crate::i18n::text("Exporter le pack"))
             .id(egui::Id::unique("export-pack-window"))
             .collapsible(false)
             .resizable(true)
@@ -164,9 +164,9 @@ impl ExportDialog {
             .show(ctx, |ui| {
                 ui.add_enabled_ui(!busy, |ui| {
                     if self.force {
-                        ui.colored_label(crate::theme::WARNING, "Export forcé : les erreurs de configuration sont ignorées. Le pack peut ne pas fonctionner en jeu.");
+                        ui.colored_label(crate::theme::WARNING,crate::i18n::text("Export forcé : les erreurs de configuration sont ignorées. Le pack peut ne pas fonctionner en jeu."));
                     }
-                    ui.label("Dossier de destination");
+                    ui.label(crate::i18n::text("Dossier de destination"));
                     ui.horizontal(|ui| {
                         if ui
                             .add(
@@ -177,9 +177,9 @@ impl ExportDialog {
                         {
                             self.options.destination = PathBuf::from(&self.destination_text);
                         }
-                        if ui.button("Parcourir…").clicked() {
+                        if ui.button(crate::i18n::text("Parcourir…")).clicked() {
                             if let Some(path) = rfd::FileDialog::new()
-                                .set_title("Choisir le dossier de destination")
+                                .set_title(crate::i18n::text("Choisir le dossier de destination"))
                                 .set_directory(&self.options.destination)
                                 .pick_folder()
                             {
@@ -189,57 +189,56 @@ impl ExportDialog {
                         }
                     });
                     ui.horizontal(|ui| {
-                        ui.label("Format");
+                        ui.label(crate::i18n::text("Format"));
                         for format in [
                             ExportFormat::Folder,
                             ExportFormat::Zip,
                             ExportFormat::Dnxpack,
                         ] {
-                            ui.selectable_value(&mut self.options.format, format, format.label());
+                            ui.selectable_value(&mut self.options.format, format,crate::i18n::text(format.label()));
                         }
                     });
-                    ui.label("Nom du fichier ou dossier de sortie");
+                    ui.label(crate::i18n::text("Nom du fichier ou dossier de sortie"));
                     ui.text_edit_singleline(&mut self.options.output_name);
                     ui.checkbox(
-                        &mut self.options.replace_existing,
-                        "Remplacer la sortie si elle existe déjà (y compris le pack original)",
+                        &mut self.options.replace_existing,crate::i18n::text("Remplacer la sortie si elle existe déjà (y compris le pack original)"),
                     );
                     ui.small("Le remplacement concerne exactement le chemin de sortie affiché ci-dessous.");
                     ui.separator();
-                    ui.label("Nom interne du pack (PackName)");
+                    ui.label(crate::i18n::text("Nom interne du pack (PackName)"));
                     ui.text_edit_singleline(&mut self.options.metadata.name);
                     ui.small("Ce nom peut aussi être référencé par d'autres packs.");
-                    ui.label("Version du pack");
+                    ui.label(crate::i18n::text("Version du pack"));
                     ui.text_edit_singleline(&mut self.options.metadata.version);
-                    ui.label("Description");
+                    ui.label(crate::i18n::text("Description"));
                     ui.text_edit_singleline(&mut self.options.metadata.description);
                     ui.separator();
-                    ui.label("Chemin de sortie");
+                    ui.label(crate::i18n::text("Chemin de sortie"));
                     match self.options.target() {
                         Ok(target) => {
                             ui.monospace(target.display().to_string());
                         }
                         Err(error) => {
-                            ui.colored_label(crate::theme::WARNING, error);
+                            ui.colored_label(crate::theme::WARNING,crate::i18n::text(error));
                         }
                     }
                     ui.separator();
-                    if ui.button("Comparer les modifications avant export").clicked() {action=Action::Review;}
+                    if ui.button(crate::i18n::text("Comparer les modifications avant export")).clicked() {action=Action::Review;}
                     if let Some((_,review))=&self.review {
-                        ui.label(format!("{} fichier(s) ajouté(s), supprimé(s) ou modifié(s)",review.changes.len()));
-                        ui.weak("La copie comparée est figée. Modifier une option impose une nouvelle comparaison.");
+                        ui.label(crate::i18n::text(format!("{} fichier(s) ajouté(s), supprimé(s) ou modifié(s)",review.changes.len())));
+                        ui.weak(crate::i18n::text("La copie comparée est figée. Modifier une option impose une nouvelle comparaison."));
                         egui::ScrollArea::vertical().id_salt("export-changes").max_height(220.0).show(ui,|ui|{
-                            for change in &review.changes {egui::CollapsingHeader::new(format!("{} · {}",change.kind.label(),change.path.display())).id_salt(&change.path).show(ui,|ui|{
-                                if change.text_only {ui.label("Texte, commentaires ou structure modifiés ; valeurs identiques ou texte non analysable.");}
-                                for value in &change.parameters {ui.label(&value.parameter);ui.horizontal_wrapped(|ui|{ui.colored_label(crate::theme::ERROR,format!("Avant : {}",value.before.as_deref().unwrap_or("(absent)")));ui.colored_label(egui::Color32::LIGHT_GREEN,format!("Après : {}",value.after.as_deref().unwrap_or("(absent)")));});}
+                            for change in &review.changes {egui::CollapsingHeader::new(format!("{} · {}",crate::i18n::text(change.kind.label()),change.path.display())).id_salt(&change.path).show(ui,|ui|{
+                                if change.text_only {ui.label(crate::i18n::text("Texte, commentaires ou structure modifiés ; valeurs identiques ou texte non analysable."));}
+                                for value in &change.parameters {ui.label(&value.parameter);ui.horizontal_wrapped(|ui|{ui.colored_label(crate::theme::ERROR,crate::i18n::text(format!("Avant : {}",value.before.as_deref().unwrap_or("(absent)"))));ui.colored_label(egui::Color32::LIGHT_GREEN,crate::i18n::text(format!("Après : {}",value.after.as_deref().unwrap_or("(absent)"))));});}
                             });}
                         });
                     }
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(self.review.as_ref().is_some_and(|(key,_)|*key==self.signature()),egui::Button::new("Exporter la copie comparée")).clicked() {
+                        if ui.add_enabled(self.review.as_ref().is_some_and(|(key,_)|*key==self.signature()),egui::Button::new(crate::i18n::text("Exporter la copie comparée"))).clicked() {
                             action = Action::Start;
                         }
-                        if ui.button("Fermer").clicked() {
+                        if ui.button(crate::i18n::text("Fermer")).clicked() {
                             action = Action::Close;
                         }
                     });
@@ -252,7 +251,7 @@ impl ExportDialog {
                     ctx.request_repaint_after(std::time::Duration::from_millis(100));
                 }
                 if let Some(error) = &self.error {
-                    ui.colored_label(crate::theme::ERROR, error);
+                    ui.colored_label(crate::theme::ERROR,crate::i18n::text(error));
                 }
             });
         action

@@ -7,6 +7,7 @@ mod bulk;
 mod creation;
 mod editor;
 mod export_dialog;
+mod i18n;
 mod model_browser;
 mod navigation;
 mod openmps;
@@ -25,6 +26,7 @@ use eframe::egui;
 use std::collections::BTreeMap;
 
 fn main() -> eframe::Result {
+    let language_warning = i18n::load().err();
     let options = eframe::NativeOptions {
         depth_buffer: 24,
         viewport: egui::ViewportBuilder::default()
@@ -37,9 +39,9 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "CPM — Éditeur de configuration",
+        &i18n::text("CPM — Éditeur de configuration"),
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
             let mut app = CpmApp {
                 gl: cc.gl.clone(),
@@ -49,6 +51,9 @@ fn main() -> eframe::Result {
             app.load_recent();
             app.openmps.load_profiles();
             app.updater.check();
+            if let Some(warning) = language_warning {
+                app.error = Some(warning);
+            }
             Ok(Box::new(app))
         }),
     )
@@ -301,9 +306,9 @@ impl CpmApp {
             )
         };
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Exporter la configuration")
+            .set_title(crate::i18n::text("Exporter la configuration"))
             .set_file_name(filename)
-            .add_filter("Configuration DynamX", &["dynx"])
+            .add_filter(crate::i18n::text("Configuration DynamX"), &["dynx"])
             .save_file()
         {
             match editor.save_copy(&path) {
@@ -809,19 +814,19 @@ impl CpmApp {
         }
         egui::Panel::top("toolbar").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.menu_button("Fichier", |ui| {
-                    if ui.add_enabled(self.pack.is_some(),egui::Button::new("Publier sur OpenMPS…")).clicked(){
+                ui.menu_button(crate::i18n::text("Fichier"), |ui| {
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Publier sur OpenMPS…"))).clicked(){
                         let info=self.documents().get(std::path::Path::new("pack_info.dynx")).cloned().or_else(||self.pack.as_ref().and_then(|p|p.read_config(0).ok()));
                         self.openmps.begin(info.as_ref().map(cpm_core::PackMetadata::from_document));ui.close();
                     }
 
-                    if ui.button("Créer").clicked(){self.creation=Some(creation::Creation::new(self.pack.is_some()));ui.close();}
+                    if ui.button(crate::i18n::text("Créer")).clicked(){self.creation=Some(creation::Creation::new(self.pack.is_some()));ui.close();}
                     ui.add_enabled_ui(!self.dirty(), |ui| {
-                        ui.menu_button("Ouvrir récent", |ui| {
-                            if self.recent.paths.is_empty() { ui.label("Aucun pack récent"); }
+                        ui.menu_button(crate::i18n::text("Ouvrir récent"), |ui| {
+                            if self.recent.paths.is_empty() { ui.label(crate::i18n::text("Aucun pack récent")); }
                             for path in self.recent.paths.clone() {
                                 let name = path.file_name().unwrap_or_default().to_string_lossy();
-                                if ui.button(name.as_ref()).on_hover_text(path.display().to_string()).clicked() {
+                                if ui.button(name.as_ref()).on_hover_text(crate::i18n::text(path.display().to_string())).clicked() {
                                     ui.close();
                                     self.open_selection(&path);
                                 }
@@ -829,29 +834,29 @@ impl CpmApp {
                         });
                     });
                     ui.add_enabled_ui(!self.dirty(), |ui| {
-                        ui.menu_button("Importer", |ui| {
+                        ui.menu_button(crate::i18n::text("Importer"), |ui| {
                             let choices = [
                                 ("Fichier (.dynx)", "Configuration DynamX", vec!["dynx"]),
                                 ("Pack (.dnxpack)", "Pack DynamX", vec!["dnxpack"]),
                                 ("ZIP (.zip)", "Archive ZIP", vec!["zip"]),
                                 ("RAR (.rar)", "Archive RAR", vec!["rar"]),
                             ];
-                            if ui.button("Dossier de pack").clicked() {
+                            if ui.button(crate::i18n::text("Dossier de pack")).clicked() {
                                 ui.close();
                                 if let Some(path) = rfd::FileDialog::new()
-                                    .set_title("Choisir le dossier du pack")
+                                    .set_title(crate::i18n::text("Choisir le dossier du pack"))
                                     .pick_folder()
                                 {
                                     self.open_selection(&path);
                                 }
                             }
                             for (label, title, extensions) in choices {
-                                if ui.button(label).clicked() {
+                                if ui.button(crate::i18n::text(label)).clicked() {
                                     ui.close();
                                     if let Some(path) = rfd::FileDialog::new()
-                                        .set_title(title)
-                                        .add_filter(title, &extensions)
-                                        .add_filter("Tous les fichiers", &["*"])
+                                        .set_title(crate::i18n::text(title))
+                                        .add_filter(crate::i18n::text(title), &extensions)
+                                        .add_filter(crate::i18n::text("Tous les fichiers"), &["*"])
                                         .pick_file()
                                     {
                                         self.open_selection(&path);
@@ -877,7 +882,7 @@ impl CpmApp {
                     if ui
                         .add_enabled(
                             self.editor.as_ref().is_some_and(Editor::is_dirty),
-                            egui::Button::new("Annuler les modifications du fichier"),
+                            egui::Button::new(crate::i18n::text("Annuler les modifications du fichier")),
                         )
                         .clicked()
                     {
@@ -888,40 +893,42 @@ impl CpmApp {
                         self.status = "Modifications annulées".into();
                         ui.close();
                     }
-                    if ui.add_enabled(self.pack.as_ref().is_some_and(Pack::has_structure_changes),egui::Button::new("Annuler les ajouts et suppressions")).on_hover_text("Rétablit la liste d’origine et retire aussi les modèles et textures importés ; les modifications des configurations existantes sont conservées").clicked(){
+                    if ui.add_enabled(self.pack.as_ref().is_some_and(Pack::has_structure_changes),egui::Button::new(crate::i18n::text("Annuler les ajouts et suppressions"))).on_hover_text(crate::i18n::text("Rétablit la liste d’origine et retire aussi les modèles et textures importés ; les modifications des configurations existantes sont conservées")).clicked(){
                         if let Err(error)=self.undo_structure(){self.error=Some(error);}ui.close();
                     }
-                    if (self.draft_pack.is_some() || self.draft_file) && ui.button("Abandonner le brouillon").on_hover_text("Ferme le nouveau pack ou fichier et abandonne ses changements en mémoire").clicked(){self.discard_draft();ui.close();}
+                    if (self.draft_pack.is_some() || self.draft_file) && ui.button(crate::i18n::text("Abandonner le brouillon")).on_hover_text(crate::i18n::text("Ferme le nouveau pack ou fichier et abandonne ses changements en mémoire")).clicked(){self.discard_draft();ui.close();}
                 });
-                ui.menu_button("Édition", |ui| {
+                ui.menu_button(crate::i18n::text("Édition"), |ui| {
                     if let Some(editor)=&mut self.editor {
-                        if ui.add_enabled(editor.can_undo(),egui::Button::new("Annuler · Ctrl+Z")).clicked(){editor.undo();ui.close();}
-                        if ui.add_enabled(editor.can_redo(),egui::Button::new("Rétablir · Ctrl+Y")).clicked(){editor.redo();ui.close();}
+                        if ui.add_enabled(editor.can_undo(),egui::Button::new(crate::i18n::text("Annuler · Ctrl+Z"))).clicked(){editor.undo();ui.close();}
+                        if ui.add_enabled(editor.can_redo(),egui::Button::new(crate::i18n::text("Rétablir · Ctrl+Y"))).clicked(){editor.redo();ui.close();}
                     }
                 });
-                ui.menu_button("Outils",|ui|{
-                    if ui.add_enabled(self.pack.is_some(),egui::Button::new("Édition groupée…")).clicked(){self.bulk=Some(bulk::Bulk::default());ui.close();}
-                    if ui.button("OpenMPS…").clicked(){self.openmps.begin(None);ui.close();}
+                ui.menu_button(crate::i18n::text("Outils"),|ui|{
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Édition groupée…"))).clicked(){self.bulk=Some(bulk::Bulk::default());ui.close();}
+                    if ui.button(crate::i18n::text("OpenMPS…")).clicked(){self.openmps.begin(None);ui.close();}
 
-                if ui.button("Définitions des paramètres…").clicked() {
+                if ui.button(crate::i18n::text("Définitions des paramètres…")).clicked() {
                     match Self::properties_directory() {
                         Ok(directory) => self.properties_editor = Some(properties_editor::PropertiesEditor::new(directory, &self.catalog)),
                         Err(error) => self.error = Some(error),
                     }
                 }
-                    if ui.button("Recherche").clicked(){self.search.open=true;ui.close();}
-                    if ui.add_enabled(self.pack.is_some(),egui::Button::new("Modèles")).clicked(){self.model_browser=self.pack.as_ref().map(|p|model_browser::Browser::new(p.clone(),self.documents()));ui.close();}
-                    if ui.add_enabled(self.pack.is_some(),egui::Button::new("Diagnostic")).clicked(){self.report=self.pack.as_ref().map(|p|report::Report::new(p.clone(),self.documents(),self.catalog.clone(),false));ui.close();}
+                    if ui.button(crate::i18n::text("Recherche")).clicked(){self.search.open=true;ui.close();}
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Modèles"))).clicked(){self.model_browser=self.pack.as_ref().map(|p|model_browser::Browser::new(p.clone(),self.documents()));ui.close();}
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Diagnostic"))).clicked(){self.report=self.pack.as_ref().map(|p|report::Report::new(p.clone(),self.documents(),self.catalog.clone(),false));ui.close();}
                 });
-                ui.menu_button("Aide", |ui| {
-                    ui.hyperlink_to("Documentation DynamX", "https://wiki.dynamx.fr/fr/");
-                    ui.hyperlink_to("Guide CPM", "https://github.com/Florent-Marc/cpm/wiki");
-                    ui.hyperlink_to("Signaler un bug", bug_report_url());
+                ui.menu_button(crate::i18n::text("Aide"), |ui| {
+                    if let Err(error) = i18n::menu(ui) { self.error = Some(error); }
+                    ui.separator();
+                    ui.hyperlink_to(crate::i18n::text("Documentation DynamX"), "https://wiki.dynamx.fr/fr/");
+                    ui.hyperlink_to(crate::i18n::text("Guide CPM"), "https://github.com/Florent-Marc/cpm/wiki");
+                    ui.hyperlink_to(crate::i18n::text("Signaler un bug"), bug_report_url());
                     ui.separator();
                     if ui
                         .add_enabled(
                             !self.updater.checking(),
-                            egui::Button::new("Vérifier les mises à jour"),
+                            egui::Button::new(crate::i18n::text("Vérifier les mises à jour")),
                         )
                         .clicked()
                     {
@@ -930,20 +937,20 @@ impl CpmApp {
                     }
                 });
                 if self.dirty() {
-                    ui.label("● Modifications non enregistrées");
+                    ui.label(crate::i18n::text("● Modifications non enregistrées"));
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.add_enabled(self.pack.is_some() || self.editor.is_some(), theme::primary("Exporter")).clicked() { if self.pack.is_some() { self.prepare_export(); } else { self.export_current_file(); } }
                     if let Some(release) = self.updater.available.clone() {
                         if release.can_install() {
                             let can_update = !self.dirty() && !self.editor.as_ref().is_some_and(|editor| editor.custom_parameter.is_some());
-                            if ui.add_enabled(can_update, egui::Button::new(format!("Mettre à jour v{}", release.version)))
-                                .on_hover_text("Enregistrer les modifications avant la mise à jour ; CPM redémarrera après installation.").clicked() {
+                            if ui.add_enabled(can_update, egui::Button::new(crate::i18n::text(format!("Mettre à jour v{}", release.version))))
+                                .on_hover_text(crate::i18n::text("Enregistrer les modifications avant la mise à jour ; CPM redémarrera après installation.")).clicked() {
                                 self.updater.start_download();
                                 ctx.request_repaint();
                             }
                         } else {
-                            ui.hyperlink_to(format!("Mise à jour v{} (GitHub)", release.version), release.page_url);
+                            ui.hyperlink_to(crate::i18n::text(format!("Mise à jour v{} (GitHub)", release.version)), release.page_url);
                         }
                     }
                 });
@@ -951,19 +958,21 @@ impl CpmApp {
         });
         egui::Panel::bottom("status").show(ui, |ui| {
             if let Some(error) = &self.error {
-                ui.colored_label(crate::theme::ERROR, error);
+                ui.colored_label(crate::theme::ERROR, crate::i18n::text(error));
             }
             ui.horizontal(|ui| {
-                ui.label(&self.status);
+                ui.label(crate::i18n::text(&self.status));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.small(format!("CPM v{}", env!("CARGO_PKG_VERSION")))
-                        .on_hover_text(&self.updater.message);
+                        .on_hover_text(crate::i18n::text(&self.updater.message));
                 });
             });
             if updating {
                 ui.horizontal(|ui| {
                     ui.spinner();
-                    ui.label("Téléchargement et vérification de la mise à jour…");
+                    ui.label(crate::i18n::text(
+                        "Téléchargement et vérification de la mise à jour…",
+                    ));
                 });
             }
             ui.small("Modifications en mémoire · Exporter pour enregistrer le pack.");
@@ -973,10 +982,15 @@ impl CpmApp {
             .resizable(true)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading("Configurations");
+                    ui.heading(crate::i18n::text("Configurations"));
                     if ui
-                        .add_enabled(self.pack.is_some(), egui::Button::new("Gérer…"))
-                        .on_hover_text("Ajouter ou supprimer des configurations du pack")
+                        .add_enabled(
+                            self.pack.is_some(),
+                            egui::Button::new(crate::i18n::text("Gérer…")),
+                        )
+                        .on_hover_text(crate::i18n::text(
+                            "Ajouter ou supprimer des configurations du pack",
+                        ))
                         .clicked()
                     {
                         self.manager = Some(creation::Manager::default());
@@ -994,26 +1008,27 @@ impl CpmApp {
                             if !issues.is_empty() {
                                 text = text.color(crate::theme::ERROR);
                             }
-                            ui.label(text).on_hover_text(format!(
+                            ui.label(text).on_hover_text(crate::i18n::text(format!(
                                 "{}\n{}",
                                 path.display(),
                                 issues.join("\n")
-                            ));
+                            )));
                         }
                         if let Some(pack) = &self.pack {
                             for (category, indices) in navigation::config_groups(pack.configs()) {
+                                let display_category = i18n::text(category);
                                 let selected = self
                                     .selected_config
                                     .is_some_and(|index| indices.contains(&index));
                                 let invalid = indices
                                     .iter()
                                     .any(|index| !self.issues_for(*index).is_empty());
-                                let mut category_label =
-                                    egui::RichText::new(format!("{category} ({})", indices.len()));
+                                let mut category_label = egui::RichText::new(crate::i18n::text(
+                                    format!("{display_category} ({})", indices.len()),
+                                ));
                                 if invalid {
-                                    category_label = egui::RichText::new(format!(
-                                        "! {category} ({})",
-                                        indices.len()
+                                    category_label = egui::RichText::new(crate::i18n::text(
+                                        format!("! {display_category} ({})", indices.len()),
                                     ))
                                     .color(theme::ERROR);
                                 }
@@ -1050,11 +1065,11 @@ impl CpmApp {
                                                     self.selected_config == Some(index),
                                                     text,
                                                 )
-                                                .on_hover_text(format!(
+                                                .on_hover_text(crate::i18n::text(format!(
                                                     "{}\n{}",
                                                     path.display(),
                                                     issues.join("\n")
-                                                ))
+                                                )))
                                                 .clicked()
                                             {
                                                 requested = Some(index);
@@ -1068,12 +1083,15 @@ impl CpmApp {
                     self.switch_config(index);
                 }
                 ui.separator();
-                ui.heading("Sections");
+                ui.heading(crate::i18n::text("Sections"));
                 egui::ScrollArea::vertical()
                     .id_salt("sections")
                     .show(ui, |ui| {
                         if ui
-                            .selectable_label(self.selected_section.is_none(), "Racine")
+                            .selectable_label(
+                                self.selected_section.is_none(),
+                                crate::i18n::text("Racine"),
+                            )
                             .clicked()
                         {
                             self.selected_section = None;
@@ -1097,7 +1115,10 @@ impl CpmApp {
                                                 self.selected_section == Some(index),
                                                 &section.name,
                                             )
-                                            .on_hover_text(format!("Ligne {}", section.line))
+                                            .on_hover_text(crate::i18n::text(format!(
+                                                "Ligne {}",
+                                                section.line
+                                            )))
                                             .clicked()
                                         {
                                             self.selected_section = Some(index);
@@ -1129,31 +1150,36 @@ impl CpmApp {
         egui::CentralPanel::default().show(ui, |ui| {
             if self.editor.is_none() {
                 ui.add_space(30.0);
-                ui.heading("Bienvenue dans CPM");
-                ui.label("Crée et modifie tes packs DynamX.");
+                ui.heading(crate::i18n::text("Bienvenue dans CPM"));
+                ui.label(crate::i18n::text("Crée et modifie tes packs DynamX."));
                 ui.add_space(18.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui.add(theme::primary("Ouvrir un pack…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Packs DynamX", &["zip", "dnxpack", "rar", "dynx"])
+                            .add_filter(
+                                crate::i18n::text("Packs DynamX"),
+                                &["zip", "dnxpack", "rar", "dynx"],
+                            )
                             .pick_file()
                         {
                             self.open_selection(&path);
                         }
                     }
-                    if ui.button("Ouvrir un dossier…").clicked() {
+                    if ui.button(crate::i18n::text("Ouvrir un dossier…")).clicked() {
                         if let Some(path) = rfd::FileDialog::new().pick_folder() {
                             self.open_selection(&path);
                         }
                     }
-                    if ui.button("Créer un pack…").clicked() {
+                    if ui.button(crate::i18n::text("Créer un pack…")).clicked() {
                         self.creation = Some(creation::Creation::new(false));
                     }
                 });
                 ui.add_space(24.0);
-                ui.strong("Packs récents");
+                ui.strong(crate::i18n::text("Packs récents"));
                 if self.recent.paths.is_empty() {
-                    ui.weak("Les packs que tu ouvriras apparaîtront ici.");
+                    ui.weak(crate::i18n::text(
+                        "Les packs que tu ouvriras apparaîtront ici.",
+                    ));
                 }
                 for path in self.recent.paths.clone() {
                     ui.horizontal(|ui| {
@@ -1168,7 +1194,7 @@ impl CpmApp {
                 }
                 ui.add_space(20.0);
                 ui.hyperlink_to(
-                    "Découvrir le guide CPM",
+                    crate::i18n::text("Découvrir le guide CPM"),
                     "https://github.com/Florent-Marc/cpm/wiki",
                 );
                 return;
@@ -1183,7 +1209,7 @@ impl CpmApp {
                     editor.path.clone()
                 };
                 ui.heading(config_name(&path))
-                    .on_hover_text(path.display().to_string());
+                    .on_hover_text(crate::i18n::text(path.display().to_string()));
                 let request =
                     cpm_core::ObjRequest::resolve(self.pack.as_ref(), &path, &editor.document);
                 let hint = if self.gl.is_none() {
@@ -1197,9 +1223,9 @@ impl CpmApp {
                 if ui
                     .add_enabled(
                         request.is_ok() && self.gl.is_some(),
-                        egui::Button::new("Aperçu 3D"),
+                        egui::Button::new(crate::i18n::text("Aperçu 3D")),
                     )
-                    .on_hover_text(hint)
+                    .on_hover_text(crate::i18n::text(hint))
                     .clicked()
                 {
                     if let Ok(request) = request {
@@ -1207,28 +1233,28 @@ impl CpmApp {
                     }
                 }
             });
-            ui.label("Propriétés");
+            ui.label(crate::i18n::text("Propriétés"));
             let issues = editor.issues();
             if !issues.is_empty() {
                 ui.colored_label(
                     crate::theme::ERROR,
-                    format!("! {} erreur(s) de paramètres", issues.len()),
+                    crate::i18n::text(format!("! {} erreur(s) de paramètres", issues.len())),
                 )
-                .on_hover_text(issues.join("\n"));
+                .on_hover_text(crate::i18n::text(issues.join("\n")));
             }
             if editor.is_pack_info {
-                ui.label(format!(
+                ui.label(crate::i18n::text(format!(
                     "Pack : {}",
                     cpm_core::PackMetadata::from_document(&editor.document).name
-                ));
+                )));
             }
             let warnings = editor.warnings();
             if !warnings.is_empty() {
                 ui.colored_label(
                     crate::theme::WARNING,
-                    format!("! {} avertissement(s)", warnings.len()),
+                    crate::i18n::text(format!("! {} avertissement(s)", warnings.len())),
                 )
-                .on_hover_text(warnings.join("\n"));
+                .on_hover_text(crate::i18n::text(warnings.join("\n")));
             }
             let document_id = (&self.open_path, self.selected_config);
             let jump = self.pending_scroll.take();
@@ -1571,16 +1597,25 @@ impl CpmApp {
             }
         }
         if self.confirm_close {
-            egui::Window::new("Modifications non enregistrées")
+            egui::Window::new(crate::i18n::text("Modifications non enregistrées"))
+                .id(egui::Id::unique("Modifications non enregistrées"))
                 .collapsible(false)
                 .resizable(false)
                 .show(&ctx, |ui| {
-                    ui.label("Quitter et abandonner les modifications ?");
+                    ui.label(crate::i18n::text(
+                        "Quitter et abandonner les modifications ?",
+                    ));
                     ui.horizontal(|ui| {
-                        if ui.button("Revenir à l'éditeur").clicked() {
+                        if ui
+                            .button(crate::i18n::text("Revenir à l'éditeur"))
+                            .clicked()
+                        {
                             self.confirm_close = false;
                         }
-                        if ui.button("Quitter sans enregistrer").clicked() {
+                        if ui
+                            .button(crate::i18n::text("Quitter sans enregistrer"))
+                            .clicked()
+                        {
                             self.allow_close = true;
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                         }
@@ -1606,22 +1641,25 @@ fn custom_parameter_window(
     let mut open = true;
     let mut add = false;
     let mut cancel = false;
-    egui::Window::new("Ajouter un paramètre d'addon")
+    egui::Window::new(crate::i18n::text("Ajouter un paramètre d'addon"))
+        .id(egui::Id::unique("Ajouter un paramètre d'addon"))
         .open(&mut open)
         .collapsible(false)
         .show(ctx, |ui| {
-            ui.label("Nom du paramètre");
+            ui.label(crate::i18n::text("Nom du paramètre"));
             controls[0] = Some(ui.text_edit_singleline(&mut editor.custom_key).rect);
-            ui.label("Valeur");
+            ui.label(crate::i18n::text("Valeur"));
             controls[1] = Some(ui.text_edit_singleline(&mut editor.custom_value).rect);
             ui.horizontal(|ui| {
-                let response =
-                    ui.add_enabled(!editor.custom_key.is_empty(), egui::Button::new("Ajouter"));
+                let response = ui.add_enabled(
+                    !editor.custom_key.is_empty(),
+                    egui::Button::new(crate::i18n::text("Ajouter")),
+                );
                 controls[2] = Some(response.rect);
                 if response.clicked() {
                     add = true;
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(crate::i18n::text("Annuler")).clicked() {
                     cancel = true;
                 }
             });
@@ -1727,9 +1765,12 @@ fn show_document(
         }
     }
     ui.separator();
-    ui.collapsing("Texte du fichier après modification", |ui| {
-        ui.monospace(editor.document.source());
-    });
+    ui.collapsing(
+        crate::i18n::text("Texte du fichier après modification"),
+        |ui| {
+            ui.monospace(editor.document.source());
+        },
+    );
     if let Some(index) = editor.pending_delete.take() {
         match editor.remove_parameter(index) {
             Ok(()) => {
@@ -1795,8 +1836,8 @@ fn show_properties(
         .filter(|d| d.section == section)
         .collect();
     ui.push_id(("add-parameter", section), |ui| {
-        ui.menu_button("+ Ajouter un paramètre", |ui| {
-            ui.label("Ajouter un paramètre");
+        ui.menu_button(crate::i18n::text("+ Ajouter un paramètre"), |ui| {
+            ui.label(crate::i18n::text("Ajouter un paramètre"));
             let mut specs = editor
                 .catalog
                 .parameters(&editor.path, &editor.document, section);
@@ -1808,7 +1849,7 @@ fn show_properties(
                 }
                 available = true;
                 let label = if spec.required {
-                    format!("{} * obligatoire", spec.name)
+                    format!("{} * {}", spec.name, i18n::text("obligatoire"))
                 } else {
                     spec.name.to_owned()
                 };
@@ -1819,7 +1860,7 @@ fn show_properties(
                     .collect();
                 if ui
                     .button(diagnostic_text(label, &problems))
-                    .on_hover_text(format!(
+                    .on_hover_text(crate::i18n::text(format!(
                         "{}\n{}",
                         spec.description,
                         problems
@@ -1827,7 +1868,7 @@ fn show_properties(
                             .map(ToString::to_string)
                             .collect::<Vec<_>>()
                             .join("\n")
-                    ))
+                    )))
                     .clicked()
                 {
                     editor.pending_add = Some((
@@ -1839,16 +1880,19 @@ fn show_properties(
                 }
             }
             if !available {
-                ui.label("Aucun paramètre connu manquant.");
+                ui.label(crate::i18n::text("Aucun paramètre connu manquant."));
             }
             ui.separator();
-            if ui.button("Paramètre personnalisé (addon)…").clicked() {
+            if ui
+                .button(crate::i18n::text("Paramètre personnalisé (addon)…"))
+                .clicked()
+            {
                 editor.custom_parameter = Some(section);
                 ui.close();
             }
         })
         .response
-        .on_hover_text("Ajouter un paramètre à cette section");
+        .on_hover_text(crate::i18n::text("Ajouter un paramètre à cette section"));
     });
     for diagnostic in &diagnostics {
         if let Some(definition) = definitions
@@ -1857,11 +1901,11 @@ fn show_properties(
         {
             ui.horizontal(|ui| {
                 ui.label(diagnostic_text(
-                    format!("{} — absent", definition.name),
+                    format!("{} — {}", definition.name, i18n::text("absent")),
                     std::slice::from_ref(diagnostic),
                 ))
-                .on_hover_text(diagnostic.to_string());
-                if ui.small_button("+ Ajouter").clicked() {
+                .on_hover_text(crate::i18n::text(diagnostic.to_string()));
+                if ui.small_button(crate::i18n::text("+ Ajouter")).clicked() {
                     editor.pending_add = Some((
                         section,
                         definition.name.clone(),
@@ -1879,8 +1923,8 @@ fn show_properties(
         ui.push_id(("property", index), |ui| {
             ui.horizontal(|ui| {
                 if ui
-                    .small_button("Retirer")
-                    .on_hover_text("Supprimer ce paramètre")
+                    .small_button(crate::i18n::text("Retirer"))
+                    .on_hover_text(crate::i18n::text("Supprimer ce paramètre"))
                     .clicked()
                 {
                     editor.pending_delete = Some(index);
@@ -1897,15 +1941,15 @@ fn show_properties(
                     .map(|p| {
                         format!(
                             "{}\n\nLigne {} · {} · {} · {}\nDéfaut : {}",
-                            p.description,
+                            crate::i18n::text(&p.description),
                             property.line,
-                            p.variable_type.label(),
-                            if p.required {
+                            crate::i18n::text(p.variable_type.label()),
+                            crate::i18n::text(if p.required {
                                 "obligatoire"
                             } else {
                                 "facultatif"
-                            },
-                            p.severity.label(),
+                            }),
+                            crate::i18n::text(p.severity.label()),
                             p.default_value.as_deref().unwrap_or("aucun")
                         )
                     })
@@ -1927,7 +1971,7 @@ fn show_properties(
                     [width, 30.0],
                     egui::Label::new(diagnostic_text(&property.key, &problems)).wrap(),
                 )
-                .on_hover_text(&hint);
+                .on_hover_text(crate::i18n::text(&hint));
                 let color = if problems
                     .iter()
                     .any(|d| d.severity == cpm_core::Severity::Error)
@@ -1941,7 +1985,7 @@ fn show_properties(
                 ui.vertical(|ui| {
                     let response =
                         parameter_input::input(ui, &mut editor.values[index], definition, color)
-                            .on_hover_text(hint);
+                            .on_hover_text(crate::i18n::text(hint));
                     if editor.focus_key.as_ref().is_some_and(|key| {
                         *key == property.key || definition.is_some_and(|d| d.name == *key)
                     }) {
@@ -1955,7 +1999,7 @@ fn show_properties(
                             } else {
                                 theme::WARNING
                             },
-                            format!("! {problem}"),
+                            crate::i18n::text(format!("! {problem}")),
                         );
                     }
                     if response.changed() {
@@ -2662,6 +2706,50 @@ mod tools_menu_tests {
         let export = text_center(&shapes, "Exporter");
         click(&mut app, &ctx, export);
         assert!(app.report.is_some());
+    }
+
+    #[test]
+    fn english_and_russian_ui_keep_configuration_keys_and_values_in_english() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("pack_info.dynx"),
+            "PackName: Example\nDcFileVersion: 12.5.0\n",
+        )
+        .unwrap();
+        let source = "Power: 1000\nMaxRPM: 6000\nBraking: 100\nDescription: Fichier\n";
+        std::fs::write(dir.path().join("engine_demo.dynx"), source).unwrap();
+        let mut app = CpmApp::default();
+        app.open_selection(dir.path());
+        let index = app
+            .pack
+            .as_ref()
+            .unwrap()
+            .configs()
+            .iter()
+            .position(|p| p.ends_with("engine_demo.dynx"))
+            .unwrap();
+        app.switch_config(index);
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        for (lang, file, help) in [
+            (i18n::Language::English, "File", "Help"),
+            (i18n::Language::Russian, "Файл", "Справка"),
+        ] {
+            i18n::with_language(lang, || {
+                frame(&mut app, &ctx, vec![]);
+                let shapes = frame(&mut app, &ctx, vec![]);
+                text_center(&shapes, file);
+                text_center(&shapes, help);
+                text_center(&shapes, "Power");
+                text_center(&shapes, "Description");
+                assert_eq!(app.editor.as_ref().unwrap().document.source(), source);
+                assert!(!app.dirty());
+            });
+        }
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("engine_demo.dynx")).unwrap(),
+            source
+        );
     }
     #[test]
     fn export_starts_with_report_and_modal_blocks_mutations() {

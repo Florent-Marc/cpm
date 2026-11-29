@@ -1,0 +1,352 @@
+//! Display-only translations. Pack identifiers and source documents are never rewritten.
+use eframe::egui;
+use serde::{Deserialize, Serialize};
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Language {
+    #[default]
+    #[serde(rename = "fr")]
+    French,
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "ru")]
+    Russian,
+}
+impl Language {
+    pub const ALL: [Self; 3] = [Self::French, Self::English, Self::Russian];
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::French => "Français",
+            Self::English => "English",
+            Self::Russian => "Русский",
+        }
+    }
+}
+thread_local! {
+    static LANGUAGE: Cell<Language> = const { Cell::new(Language::French) };
+    static CACHE: RefCell<BTreeMap<(Language,String),String>> = const { RefCell::new(BTreeMap::new()) };
+}
+pub fn language() -> Language {
+    LANGUAGE.get()
+}
+struct Pattern {
+    regex: regex::Regex,
+    slots: Vec<String>,
+    fr: String,
+    en: String,
+    ru: String,
+    weight: usize,
+}
+struct Catalog {
+    fr: BTreeMap<String, String>,
+    en: BTreeMap<String, String>,
+    ru: BTreeMap<String, String>,
+    patterns: Vec<Pattern>,
+}
+fn token_key(token: &str, index: &mut usize) -> String {
+    let key = token
+        .trim_matches(['{', '}'])
+        .split(':')
+        .next()
+        .unwrap_or_default();
+    if key.is_empty() {
+        let result = format!("#{}", *index);
+        *index += 1;
+        result
+    } else {
+        key.into()
+    }
+}
+fn tokens() -> &'static regex::Regex {
+    static TOKENS: OnceLock<regex::Regex> = OnceLock::new();
+    TOKENS.get_or_init(|| regex::Regex::new(r"\{[^{}]*\}").unwrap())
+}
+fn catalog() -> &'static Catalog {
+    static CATALOG: OnceLock<Catalog> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        let fr: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../locales/fr.json")).expect("French catalogue");
+        let en: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../locales/en.json")).expect("English catalogue");
+        let ru: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../locales/ru.json")).expect("Russian catalogue");
+        let mut patterns = Vec::new();
+        for (source, french) in &fr {
+            if !tokens().is_match(source) {
+                continue;
+            }
+            let mut pattern = String::from("(?s)^");
+            let mut end = 0;
+            let mut slots = Vec::new();
+            let mut index = 0;
+            let mut weight = 0;
+            for token in tokens().find_iter(source) {
+                let literal = &source[end..token.start()];
+                weight += literal.len();
+                pattern.push_str(&regex::escape(literal));
+                pattern.push_str("(.*?)");
+                slots.push(token_key(token.as_str(), &mut index));
+                end = token.end();
+            }
+            pattern.push_str(&regex::escape(&source[end..]));
+            pattern.push('$');
+            patterns.push(Pattern {
+                regex: regex::Regex::new(&pattern).unwrap(),
+                slots,
+                fr: french.clone(),
+                en: en.get(source).unwrap_or(french).clone(),
+                ru: ru.get(source).unwrap_or(french).clone(),
+                weight: weight + source.len() - end,
+            });
+        }
+        patterns.sort_by_key(|p| std::cmp::Reverse(p.weight));
+        Catalog {
+            fr,
+            en,
+            ru,
+            patterns,
+        }
+    })
+}
+pub fn translate(lang: Language, source: &str) -> String {
+    translate_inner(lang, source, 0)
+}
+fn translate_inner(lang: Language, source: &str, depth: usize) -> String {
+    let catalog = catalog();
+    let map = match lang {
+        Language::French => &catalog.fr,
+        Language::English => &catalog.en,
+        Language::Russian => &catalog.ru,
+    };
+    if let Some(text) = map.get(source).or_else(|| catalog.fr.get(source)) {
+        return text.clone();
+    }
+    for pattern in &catalog.patterns {
+        if let Some(captures) = pattern.regex.captures(source) {
+            let target = match lang {
+                Language::French => &pattern.fr,
+                Language::English => &pattern.en,
+                Language::Russian => &pattern.ru,
+            };
+            let mut index = 0;
+            return tokens()
+                .replace_all(target, |token: &regex::Captures<'_>| {
+                    let key = token_key(&token[0], &mut index);
+                    let value = pattern
+                        .slots
+                        .iter()
+                        .position(|s| s == &key)
+                        .and_then(|i| captures.get(i + 1))
+                        .map(|m| m.as_str())
+                        .unwrap_or("");
+                    if depth < 3 && ["error", "e", "problem", "kind"].contains(&key.as_str()) {
+                        translate_inner(lang, value, depth + 1)
+                    } else {
+                        value.to_owned()
+                    }
+                })
+                .into_owned();
+        }
+    }
+    if source.contains('\n') {
+        return source
+            .split('\n')
+            .map(|line| translate(lang, line))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    source.into()
+}
+pub fn text(source: impl AsRef<str>) -> String {
+    let source = source.as_ref();
+    let lang = language();
+    CACHE.with(|cache| {
+        let key = (lang, source.to_owned());
+        if let Some(value) = cache.borrow().get(&key) {
+            return value.clone();
+        }
+        let translated = translate(lang, source);
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= 4096 {
+            cache.clear();
+        }
+        cache.insert(key, translated.clone());
+        translated
+    })
+}
+#[derive(Default, Serialize, Deserialize)]
+struct Preferences {
+    #[serde(default)]
+    language: Language,
+    #[serde(flatten)]
+    other: BTreeMap<String, serde_json::Value>,
+}
+fn path() -> Result<PathBuf, String> {
+    Ok(std::env::current_exe()
+        .map_err(|e| e.to_string())?
+        .parent()
+        .ok_or("Application folder unavailable")?
+        .join("settings.json"))
+}
+fn read(path: &Path) -> Result<Preferences, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Preferences::default()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+fn save(path: &Path, language: Language) -> Result<(), String> {
+    use std::io::Write;
+    let mut settings = read(path)?;
+    settings.language = language;
+    let mut file =
+        tempfile::NamedTempFile::new_in(path.parent().ok_or("Application folder unavailable")?)
+            .map_err(|e| e.to_string())?;
+    serde_json::to_writer_pretty(&mut file, &settings).map_err(|e| e.to_string())?;
+    file.flush().map_err(|e| e.to_string())?;
+    file.persist(path).map_err(|e| e.error.to_string())?;
+    Ok(())
+}
+pub fn load() -> Result<(), String> {
+    LANGUAGE.set(read(&path()?)?.language);
+    Ok(())
+}
+pub fn menu(ui: &mut egui::Ui) -> Result<(), String> {
+    let before = language();
+    let mut selected = before;
+    ui.menu_button(crate::i18n::text("Langue / Language / Язык"), |ui| {
+        for lang in Language::ALL {
+            if ui
+                .selectable_value(&mut selected, lang, lang.name())
+                .clicked()
+            {
+                ui.close();
+            }
+        }
+    });
+    if before != selected {
+        LANGUAGE.set(selected);
+        CACHE.with(|c| c.borrow_mut().clear());
+        ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+        ui.ctx().request_repaint();
+        ui.ctx().send_viewport_cmd_to(
+            egui::ViewportId::ROOT,
+            egui::ViewportCommand::Title(text("CPM — Éditeur de configuration")),
+        );
+        save(&path()?, selected)?;
+    }
+    Ok(())
+}
+#[cfg(test)]
+pub fn with_language<T>(language: Language, run: impl FnOnce() -> T) -> T {
+    struct Guard(Language);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            LANGUAGE.set(self.0);
+        }
+    }
+    let _guard = Guard(LANGUAGE.replace(language));
+    run()
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn translations_keep_interpolated_pack_data_verbatim() {
+        assert_eq!(translate(Language::Russian, "Fichier"), "Файл");
+        assert_eq!(
+            translate(Language::English, "Pack : MyPack · version : 1.2"),
+            "Pack: MyPack · version: 1.2"
+        );
+        assert_eq!(
+            translate(Language::Russian, "Pack : Position · version : английский"),
+            "Пак: Position · версия: английский"
+        );
+        for key in [
+            "Position",
+            "Mass",
+            "Shape_body",
+            "AttachedWheel",
+            "MyPack.engine_v8",
+            "1 2 3",
+        ] {
+            assert_eq!(translate(Language::Russian, key), key);
+        }
+    }
+    #[test]
+    fn catalogues_have_identical_keys_and_format_parameters() {
+        let fr: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../locales/fr.json")).unwrap();
+        let catalog = catalog();
+        assert!(fr.keys().eq(catalog.en.keys()));
+        assert!(fr.keys().eq(catalog.ru.keys()));
+        for (key, value) in &fr {
+            for map in [&catalog.en, &catalog.ru] {
+                let mut a = 0;
+                let mut b = 0;
+                let mut source = tokens()
+                    .find_iter(value)
+                    .map(|m| token_key(m.as_str(), &mut a))
+                    .collect::<Vec<_>>();
+                let mut target = tokens()
+                    .find_iter(&map[key])
+                    .map(|m| token_key(m.as_str(), &mut b))
+                    .collect::<Vec<_>>();
+                source.sort();
+                target.sort();
+                assert_eq!(source, target, "{key}");
+                assert!(!map[key].is_empty());
+            }
+        }
+    }
+    #[test]
+    fn language_preference_preserves_other_settings_and_never_touches_packs() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        std::fs::write(&path, r#"{"language":"fr","theme":"dark"}"#).unwrap();
+        let pack = root.path().join("vehicle_test.dynx");
+        let source = "Mass: 2000\nShape_body{\nPosition: 0 0 0\n}\n";
+        std::fs::write(&pack, source).unwrap();
+        save(&path, Language::Russian).unwrap();
+        assert!(read(&path).unwrap().language == Language::Russian);
+        assert_eq!(read(&path).unwrap().other["theme"], "dark");
+        assert_eq!(std::fs::read_to_string(pack).unwrap(), source);
+    }
+    #[test]
+    fn nested_diagnostics_translate_explanation_but_keep_parameter_names() {
+        assert_eq!(
+            translate(
+                Language::English,
+                "Power : valeur invalide, type attendu : Entier"
+            ),
+            "Power: invalid value, expected type: Integer"
+        );
+        assert_eq!(
+            translate(
+                Language::Russian,
+                "Description : paramètre obligatoire absent"
+            ),
+            "Description: обязательный параметр отсутствует"
+        );
+    }
+    #[test]
+    fn bundled_font_supports_russian_and_language_changes_without_restart() {
+        let ctx = egui::Context::default();
+        crate::theme::apply(&ctx);
+        for lang in Language::ALL {
+            with_language(lang, || {
+                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    ui.heading(text("Bienvenue dans CPM"));
+                    assert!(ui.fonts_mut(|fonts| fonts
+                        .has_glyphs(&egui::FontId::proportional(14.0), "Русский Язык Ёё")));
+                });
+                output.textures_delta.clear();
+            });
+        }
+    }
+}

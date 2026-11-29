@@ -212,9 +212,9 @@ impl OpenMps {
         format!(
             "{} — {}",
             if self.profile_name.trim().is_empty() {
-                "Serveur sans nom"
+                crate::i18n::text("Serveur sans nom")
             } else {
-                self.profile_name.trim()
+                self.profile_name.trim().to_owned()
             },
             self.endpoint.trim()
         )
@@ -227,25 +227,25 @@ impl OpenMps {
                     ui.weak(&profile.url);
                 }); }
                 if let Some(id) = selected { self.select_server(&id, &SystemVault); self.persist_selection(); }
-                if ui.button("+ Ajouter un serveur").clicked() { self.new_server(); }
+                if ui.button(crate::i18n::text("+ Ajouter un serveur")).clicked() { self.new_server(); }
                 ui.separator();
-                ui.horizontal(|ui| { ui.label("Nom"); ui.text_edit_singleline(&mut self.profile_name); });
-                ui.horizontal(|ui| { ui.label("URL"); if ui.add(egui::TextEdit::singleline(&mut self.endpoint).hint_text("https://mps.exemple.fr/").desired_width(f32::INFINITY)).changed() {
+                ui.horizontal(|ui| { ui.label(crate::i18n::text("Nom")); ui.text_edit_singleline(&mut self.profile_name); });
+                ui.horizontal(|ui| { ui.label(crate::i18n::text("URL")); if ui.add(egui::TextEdit::singleline(&mut self.endpoint).hint_text("https://mps.exemple.fr/").desired_width(f32::INFINITY)).changed() {
                     self.token.clear(); self.remember_token = false; self.reset_connection();
                 } });
-                ui.horizontal(|ui| { ui.label("Jeton d’administration"); if ui.add(egui::TextEdit::singleline(&mut self.token).password(true).desired_width(f32::INFINITY)).changed() { self.reset_connection(); } });
-                ui.checkbox(&mut self.remember_token, "Mémoriser le jeton dans le coffre sécurisé du système");
-                ui.weak("Sinon, le jeton reste disponible uniquement pendant cette session. Aucun jeton n’est écrit dans le fichier des serveurs.");
+                ui.horizontal(|ui| { ui.label(crate::i18n::text("Jeton d’administration")); if ui.add(egui::TextEdit::singleline(&mut self.token).password(true).desired_width(f32::INFINITY)).changed() { self.reset_connection(); } });
+                ui.checkbox(&mut self.remember_token,crate::i18n::text("Mémoriser le jeton dans le coffre sécurisé du système"));
+                ui.weak(crate::i18n::text("Sinon, le jeton reste disponible uniquement pendant cette session. Aucun jeton n’est écrit dans le fichier des serveurs."));
                 ui.horizontal(|ui| {
-                    if ui.button("Enregistrer").clicked() { if let Err(e) = Self::profiles_path().and_then(|p| self.save_server(&p, &SystemVault)) { self.error = Some(e); } }
-                    if ui.button("Tester la connexion").clicked() { self.connect_server(ctx); }
-                    if ui.add_enabled(self.selected.is_some(), egui::Button::new("Supprimer…")).clicked() { self.confirm_delete = true; }
+                    if ui.button(crate::i18n::text("Enregistrer")).clicked() { if let Err(e) = Self::profiles_path().and_then(|p| self.save_server(&p, &SystemVault)) { self.error = Some(e); } }
+                    if ui.button(crate::i18n::text("Tester la connexion")).clicked() { self.connect_server(ctx); }
+                    if ui.add_enabled(self.selected.is_some(), egui::Button::new(crate::i18n::text("Supprimer…"))).clicked() { self.confirm_delete = true; }
                 });
                 if self.confirm_delete {
-                    ui.label("Supprimer cette connexion et son jeton mémorisé ? Les packs du serveur restent intacts.");
+                    ui.label(crate::i18n::text("Supprimer cette connexion et son jeton mémorisé ? Les packs du serveur restent intacts."));
                     ui.horizontal(|ui| {
-                        if ui.button("Confirmer la suppression").clicked() { self.confirm_delete = false; if let Err(e) = Self::profiles_path().and_then(|p| self.remove_server(&p, &SystemVault)) { self.error = Some(e); } }
-                        if ui.button("Annuler").clicked() { self.confirm_delete = false; }
+                        if ui.button(crate::i18n::text("Confirmer la suppression")).clicked() { self.confirm_delete = false; if let Err(e) = Self::profiles_path().and_then(|p| self.remove_server(&p, &SystemVault)) { self.error = Some(e); } }
+                        if ui.button(crate::i18n::text("Annuler")).clicked() { self.confirm_delete = false; }
                     });
                 }
             });

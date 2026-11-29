@@ -12,7 +12,7 @@ pub fn config_label(path: &Path) -> String {
         path.file_name().unwrap_or_default().to_string_lossy()
     };
     if name.eq_ignore_ascii_case("pack_info") {
-        return "Informations du pack".into();
+        return crate::i18n::text("Informations du pack");
     }
     if let Some((prefix, label)) = name.split_once('_') {
         if !label.is_empty()

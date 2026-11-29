@@ -61,14 +61,17 @@ impl Search {
         }
         let mut open = self.open;
         let mut chosen = None;
-        egui::Window::new("Rechercher dans le pack")
+        egui::Window::new(crate::i18n::text("Rechercher dans le pack"))
+            .id(egui::Id::unique("Rechercher dans le pack"))
             .open(&mut open)
             .default_size([650.0, 350.0])
             .show(ctx, |ui| {
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut self.query)
-                            .hint_text("Nom de fichier, section, paramètre ou valeur…")
+                            .hint_text(crate::i18n::text(
+                                "Nom de fichier, section, paramètre ou valeur…",
+                            ))
                             .desired_width(f32::INFINITY),
                     )
                     .changed()
@@ -79,12 +82,17 @@ impl Search {
                     self.results.clear();
                 }
                 if pack.is_none() {
-                    ui.label("Ouvrir un pack pour rechercher dans ses configurations.");
+                    ui.label(crate::i18n::text(
+                        "Ouvrir un pack pour rechercher dans ses configurations.",
+                    ));
                 }
                 if self.receiver.is_some() {
                     ui.spinner();
                 }
-                ui.label(format!("{} résultat(s) · maximum 500", self.results.len()));
+                ui.label(crate::i18n::text(format!(
+                    "{} résultat(s) · maximum 500",
+                    self.results.len()
+                )));
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for hit in &self.results {
                         if ui.button(&hit.text).clicked() {

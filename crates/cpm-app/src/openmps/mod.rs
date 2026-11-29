@@ -213,34 +213,34 @@ impl OpenMps {
         let mut publish = false;
         let mut download = None;
         let mut recover = None;
-        egui::Window::new("OpenMPS — publier et récupérer des packs").open(&mut open).default_size([780.0,680.0]).min_size([560.0,440.0]).collapsible(false).show(ctx,|ui|{
-            ui.label("Cette fenêtre est facultative. Fichier → Exporter fonctionne toujours sans serveur ni connexion.");
+        egui::Window::new(crate::i18n::text("OpenMPS — publier et récupérer des packs")).id(egui::Id::unique("OpenMPS — publier et récupérer des packs")).open(&mut open).default_size([780.0,680.0]).min_size([560.0,440.0]).collapsible(false).show(ctx,|ui|{
+            ui.label(crate::i18n::text("Cette fenêtre est facultative. Fichier → Exporter fonctionne toujours sans serveur ni connexion."));
             ui.add_enabled_ui(!busy, |ui| {
                     let mut selected=None;
                     let selected_name=self.profiles.iter().find(|p|Some(&p.id)==self.selected.as_ref()).map(|p|p.name.as_str()).unwrap_or("Choisir un serveur…");
                     ui.horizontal_wrapped(|ui|{
                         egui::ComboBox::from_id_salt("openmps-profiles").selected_text(selected_name).show_ui(ui,|ui|{for profile in &self.profiles{if ui.selectable_label(Some(&profile.id)==self.selected.as_ref(),&profile.name).clicked(){selected=Some(profile.id.clone());}}});
-                        if ui.button("Gérer les serveurs…").clicked(){self.tab=Tab::Servers;}
-                        if ui.button("Actualiser / connecter").clicked(){connect=true;}
+                        if ui.button(crate::i18n::text("Gérer les serveurs…")).clicked(){self.tab=Tab::Servers;}
+                        if ui.button(crate::i18n::text("Actualiser / connecter")).clicked(){connect=true;}
                     });
                     if let Some(id)=selected{self.select_server(&id,&servers::SystemVault);self.persist_selection();}
                     ui.strong(self.destination());
-                    ui.label(if self.busy(){"Connexion en cours"}else if self.caps.is_some(){"Connecté"}else{"Non connecté"});
-                    if self.token.is_empty(){ui.weak("Ouvrir Gérer les serveurs pour ajouter une connexion ou saisir son jeton.");}
-                    ui.collapsing("Configurer OpenMPS une première fois",|ui|{ui.label("Installer l’API d’administration v1 sur votre serveur, définir SERVER_PUBLIC_URL pour les joueurs, puis créer un jeton en ligne de commande :");ui.monospace("php tools/api_token.php create CPM");ui.label("Coller ici le jeton affiché. Ne pas utiliser le mot de passe du tableau de bord ni la clé MPS du jeu.");});
+                    ui.label(crate::i18n::text(if self.busy(){"Connexion en cours"}else if self.caps.is_some(){"Connecté"}else{"Non connecté"}));
+                    if self.token.is_empty(){ui.weak(crate::i18n::text("Ouvrir Gérer les serveurs pour ajouter une connexion ou saisir son jeton."));}
+                    ui.collapsing(crate::i18n::text("Configurer OpenMPS une première fois"),|ui|{ui.label(crate::i18n::text("Installer l’API d’administration v1 sur votre serveur, définir SERVER_PUBLIC_URL pour les joueurs, puis créer un jeton en ligne de commande :"));ui.monospace(crate::i18n::text("php tools/api_token.php create CPM"));ui.label(crate::i18n::text("Coller ici le jeton affiché. Ne pas utiliser le mot de passe du tableau de bord ni la clé MPS du jeu."));});
                     if let Some(caps)=&self.caps {
-                        if let Some(scopes)=&caps.scopes { ui.label(format!("Droits : {}",scopes.join(", "))); }
-                        else { ui.weak("Droits non détaillés par cette version de l’API."); }
-                        ui.collapsing("Informations du serveur", |ui| {
-                            ui.label(format!("API v{} · MPS {} · limite {:.0} Mio",caps.api_version,caps.mps_version,caps.max_upload_bytes as f64/1048576.0));
-                            ui.label(format!("URL joueurs : {}",caps.public_url));
+                        if let Some(scopes)=&caps.scopes { ui.label(crate::i18n::text(format!("Droits : {}",scopes.join(", ")))); }
+                        else { ui.weak(crate::i18n::text("Droits non détaillés par cette version de l’API.")); }
+                        ui.collapsing(crate::i18n::text("Informations du serveur"), |ui| {
+                            ui.label(crate::i18n::text(format!("API v{} · MPS {} · limite {:.0} Mio",caps.api_version,caps.mps_version,caps.max_upload_bytes as f64/1048576.0)));
+                            ui.label(crate::i18n::text(format!("URL joueurs : {}",caps.public_url)));
                         });
                     }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.tab, Tab::Packs, "Packs distants");
-                    ui.selectable_value(&mut self.tab, Tab::Publish, "Publier");
-                    ui.selectable_value(&mut self.tab, Tab::Servers, "Serveurs");
+                    ui.selectable_value(&mut self.tab, Tab::Packs,crate::i18n::text("Packs distants"));
+                    ui.selectable_value(&mut self.tab, Tab::Publish,crate::i18n::text("Publier"));
+                    ui.selectable_value(&mut self.tab, Tab::Servers,crate::i18n::text("Serveurs"));
                 });
             });
             ui.separator();
@@ -248,62 +248,62 @@ impl OpenMps {
                 ui.add_enabled_ui(!busy,|ui|{
                     if self.tab == Tab::Servers { self.server_controls(ui, ctx); }
                     if self.tab == Tab::Publish {
-                    ui.heading("Préparer la publication");
-                    ui.label("Le diagnostic contrôle le pack et prépare une copie avec les ressources sous assets/. Le pack de travail et ses exports classiques ne sont pas modifiés.");
-                    ui.horizontal(|ui|{ui.label("Identifiant OpenMPS / PackName publié");if ui.text_edit_singleline(&mut self.key).changed(){self.prepared=None;self.publication=None;self.confirm_publish=false;}});
-                    ui.horizontal(|ui|{ui.label("Version à publier");if ui.text_edit_singleline(&mut self.version).changed(){self.prepared=None;self.publication=None;self.confirm_publish=false;}});
-                    ui.weak("L’identifiant et les références internes sont adaptés dans la copie. Une version déjà présente sur le serveur ne sera pas écrasée.");
+                    ui.heading(crate::i18n::text("Préparer la publication"));
+                    ui.label(crate::i18n::text("Le diagnostic contrôle le pack et prépare une copie avec les ressources sous assets/. Le pack de travail et ses exports classiques ne sont pas modifiés."));
+                    ui.horizontal(|ui|{ui.label(crate::i18n::text("Identifiant OpenMPS / PackName publié"));if ui.text_edit_singleline(&mut self.key).changed(){self.prepared=None;self.publication=None;self.confirm_publish=false;}});
+                    ui.horizontal(|ui|{ui.label(crate::i18n::text("Version à publier"));if ui.text_edit_singleline(&mut self.version).changed(){self.prepared=None;self.publication=None;self.confirm_publish=false;}});
+                    ui.weak(crate::i18n::text("L’identifiant et les références internes sont adaptés dans la copie. Une version déjà présente sur le serveur ne sera pas écrasée."));
                     if ui.add_enabled(pack.is_some(),crate::theme::primary("Vérifier et préparer la publication")).clicked(){prepare=true;}
-                    if pack.is_none(){ui.weak("Ouvrir un pack pour publier. La liste distante reste consultable sans pack local.");}
+                    if pack.is_none(){ui.weak(crate::i18n::text("Ouvrir un pack pour publier. La liste distante reste consultable sans pack local."));}
                     if let Some((package,_))=&self.prepared {
                         let report=&package.report;let size=std::fs::metadata(&package.archive).map(|m|m.len()).unwrap_or(0);
-                        ui.label(format!("{} {} · {} fichiers · {:.1} Mio",package.key,package.version,report.files,size as f64/1048576.0));
-                        ui.collapsing(format!("Ressources déplacées dans la copie ({})",report.moved.len()),|ui|{for (from,to) in &report.moved{ui.label(format!("{} → {}",from.display(),to.display()));}});
-                        if !report.skipped.is_empty(){ui.collapsing("Fichiers de documentation ou anciens fichiers MPS exclus",|ui|{for p in &report.skipped{ui.label(p.display().to_string());}});}
-                        for warning in &report.warnings{ui.colored_label(crate::theme::WARNING,warning);}
-                        if self.caps.as_ref().is_some_and(|caps|size>caps.max_upload_bytes){ui.colored_label(crate::theme::ERROR,"L’archive dépasse la limite annoncée par le serveur.");}
+                        ui.label(crate::i18n::text(format!("{} {} · {} fichiers · {:.1} Mio",package.key,package.version,report.files,size as f64/1048576.0)));
+                        ui.collapsing(crate::i18n::text(format!("Ressources déplacées dans la copie ({})",report.moved.len())),|ui|{for (from,to) in &report.moved{ui.label(format!("{} → {}",from.display(),to.display()));}});
+                        if !report.skipped.is_empty(){ui.collapsing(crate::i18n::text("Fichiers de documentation ou anciens fichiers MPS exclus"),|ui|{for p in &report.skipped{ui.label(p.display().to_string());}});}
+                        for warning in &report.warnings{ui.colored_label(crate::theme::WARNING,crate::i18n::text(warning));}
+                        if self.caps.as_ref().is_some_and(|caps|size>caps.max_upload_bytes){ui.colored_label(crate::theme::ERROR,crate::i18n::text("L’archive dépasse la limite annoncée par le serveur."));}
                     }
-                    ui.add_space(18.0);ui.heading("Publier la version");
-                    ui.strong(format!("Serveur de destination : {}",self.destination()));
-                    ui.horizontal(|ui|{ui.label("Clé MPS du jeu");ui.add(egui::TextEdit::singleline(&mut self.access_key).password(true));});ui.weak("Cette clé sera incluse dans MpsRepositories.json, conformément au protocole MPS. Le jeton d’administration n’y figure jamais.");
+                    ui.add_space(18.0);ui.heading(crate::i18n::text("Publier la version"));
+                    ui.strong(crate::i18n::text(format!("Serveur de destination : {}",self.destination())));
+                    ui.horizontal(|ui|{ui.label(crate::i18n::text("Clé MPS du jeu"));ui.add(egui::TextEdit::singleline(&mut self.access_key).password(true));});ui.weak(crate::i18n::text("Cette clé sera incluse dans MpsRepositories.json, conformément au protocole MPS. Le jeton d’administration n’y figure jamais."));
                     let known=self.versions.iter().any(|v|v.pack_key==self.key&&v.pack_version==self.version);
-                    if known{ui.colored_label(crate::theme::WARNING,"Cette version existe déjà. Choisir une nouvelle version, ou récupérer son ZIP joueurs ci-dessous.");}
+                    if known{ui.colored_label(crate::theme::WARNING,crate::i18n::text("Cette version existe déjà. Choisir une nouvelle version, ou récupérer son ZIP joueurs ci-dessous."));}
                     let size_ok=self.prepared.as_ref().is_some_and(|(p,_)|self.caps.as_ref().is_some_and(|c|std::fs::metadata(&p.archive).is_ok_and(|m|m.len()<=c.max_upload_bytes)));
                     let publish_allowed=self.caps.as_ref().is_some_and(|c|c.scopes.as_ref().is_none_or(|s|s.iter().any(|x|x=="publish")));
                     if ui.add_enabled(publish_allowed&&size_ok&&!known,crate::theme::primary("Publier cette version sur OpenMPS…")).clicked(){self.confirm_publish=true;}
                     if self.confirm_publish {
-                        ui.strong(format!("Destination : {}",self.destination()));
-                        ui.label(format!("Pack : {} · version : {}",self.key,self.version));
-                        ui.horizontal(|ui|{if ui.button("Confirmer la publication").clicked(){publish=true;self.confirm_publish=false;}
-                        if ui.button("Annuler").clicked(){self.confirm_publish=false;}});
+                        ui.strong(crate::i18n::text(format!("Destination : {}",self.destination())));
+                        ui.label(crate::i18n::text(format!("Pack : {} · version : {}",self.key,self.version)));
+                        ui.horizontal(|ui|{if ui.button(crate::i18n::text("Confirmer la publication")).clicked(){publish=true;self.confirm_publish=false;}
+                        if ui.button(crate::i18n::text("Annuler")).clicked(){self.confirm_publish=false;}});
                     }
-                    if let Some(receipt)=&self.publication{ui.label(format!("Version publiée : {} {} · {} fichiers · {} domaine(s)",receipt.pack_key,receipt.pack_version,receipt.files_count,receipt.domains.len()));ui.label(format!("URL joueurs : {}",receipt.public_url));}
+                    if let Some(receipt)=&self.publication{ui.label(crate::i18n::text(format!("Version publiée : {} {} · {} fichiers · {} domaine(s)",receipt.pack_key,receipt.pack_version,receipt.files_count,receipt.domains.len())));ui.label(crate::i18n::text(format!("URL joueurs : {}",receipt.public_url)));}
                     }
                     if self.tab == Tab::Packs {
-                    ui.heading("Packs distants");
-                    ui.add(egui::TextEdit::singleline(&mut self.remote_filter).hint_text("Rechercher un pack ou une version…").desired_width(f32::INFINITY));
-                    if self.caps.is_none() { ui.weak("Choisir un serveur puis cliquer sur Actualiser / connecter."); }
-                    else if self.versions.is_empty() { ui.weak("Ce serveur ne contient encore aucun pack. Utiliser l’onglet Publier pour en ajouter un."); }
-                    ui.separator();ui.heading("4. Récupérer le ZIP joueurs");
-                    ui.weak("Le téléchargement vérifie l’empreinte et le contenu du ZIP. Le fichier est enregistré localement ; CPM n’installe rien automatiquement dans Minecraft.");
-                    ui.separator();ui.heading("Récupérer une copie éditable");
-                    ui.strong(format!("Serveur source : {}",self.destination()));
-                    ui.weak("Récupère les configurations et les ressources originales encore présentes sur le serveur. Nécessite un jeton avec le droit recover. Chaque copie est créée dans un nouveau dossier ; aucun pack local n’est remplacé.");
-                    ui.horizontal(|ui|{ui.label("Dossier de destination");ui.text_edit_singleline(&mut self.recovery_parent);if ui.button("Choisir un dossier…").clicked(){if let Some(path)=rfd::FileDialog::new().pick_folder(){self.recovery_parent=path.display().to_string();}}});
-                    if self.caps.as_ref().is_some_and(|c|!c.editable_download||!c.recovery_allowed){ui.colored_label(crate::theme::WARNING,"Mettre à jour l’API et utiliser un jeton avec read,recover pour récupérer les originaux.");}
-                    if let Some(path)=&self.recovered {ui.monospace(path.display().to_string());if ui.add_enabled(can_open,egui::Button::new("Ouvrir la copie récupérée")).on_hover_text("Exporter ou annuler les changements du pack actuel avant d’ouvrir la copie").clicked(){self.open_request=Some(path.clone());}}
+                    ui.heading(crate::i18n::text("Packs distants"));
+                    ui.add(egui::TextEdit::singleline(&mut self.remote_filter).hint_text(crate::i18n::text("Rechercher un pack ou une version…")).desired_width(f32::INFINITY));
+                    if self.caps.is_none() { ui.weak(crate::i18n::text("Choisir un serveur puis cliquer sur Actualiser / connecter.")); }
+                    else if self.versions.is_empty() { ui.weak(crate::i18n::text("Ce serveur ne contient encore aucun pack. Utiliser l’onglet Publier pour en ajouter un.")); }
+                    ui.separator();ui.heading(crate::i18n::text("4. Récupérer le ZIP joueurs"));
+                    ui.weak(crate::i18n::text("Le téléchargement vérifie l’empreinte et le contenu du ZIP. Le fichier est enregistré localement ; CPM n’installe rien automatiquement dans Minecraft."));
+                    ui.separator();ui.heading(crate::i18n::text("Récupérer une copie éditable"));
+                    ui.strong(crate::i18n::text(format!("Serveur source : {}",self.destination())));
+                    ui.weak(crate::i18n::text("Récupère les configurations et les ressources originales encore présentes sur le serveur. Nécessite un jeton avec le droit recover. Chaque copie est créée dans un nouveau dossier ; aucun pack local n’est remplacé."));
+                    ui.horizontal(|ui|{ui.label(crate::i18n::text("Dossier de destination"));ui.text_edit_singleline(&mut self.recovery_parent);if ui.button(crate::i18n::text("Choisir un dossier…")).clicked(){if let Some(path)=rfd::FileDialog::new().pick_folder(){self.recovery_parent=path.display().to_string();}}});
+                    if self.caps.as_ref().is_some_and(|c|!c.editable_download||!c.recovery_allowed){ui.colored_label(crate::theme::WARNING,crate::i18n::text("Mettre à jour l’API et utiliser un jeton avec read,recover pour récupérer les originaux."));}
+                    if let Some(path)=&self.recovered {ui.monospace(path.display().to_string());if ui.add_enabled(can_open,egui::Button::new(crate::i18n::text("Ouvrir la copie récupérée"))).on_hover_text(crate::i18n::text("Exporter ou annuler les changements du pack actuel avant d’ouvrir la copie")).clicked(){self.open_request=Some(path.clone());}}
                     let filter=self.remote_filter.to_lowercase();
-                    for (i,row) in self.versions.iter().enumerate().filter(|(_,r)|format!("{} {}",r.pack_key,r.pack_version).to_lowercase().contains(&filter)){ui.push_id(i,|ui|{ui.vertical(|ui|{ui.label(format!("{} · {} · {} fichiers",row.pack_key,row.pack_version,row.files_count));if ui.add_enabled(row.client_size>0,egui::Button::new("Télécharger le ZIP joueurs…")).clicked(){download=Some(row.clone());}
-                if ui.add_enabled(!self.recovery_parent.trim().is_empty()&&self.caps.as_ref().is_some_and(|c|c.editable_download&&c.recovery_allowed),egui::Button::new("Récupérer pour modifier…")).clicked(){recover=Some(row.clone());}});});}
+                    for (i,row) in self.versions.iter().enumerate().filter(|(_,r)|format!("{} {}",r.pack_key,r.pack_version).to_lowercase().contains(&filter)){ui.push_id(i,|ui|{ui.vertical(|ui|{ui.label(crate::i18n::text(format!("{} · {} · {} fichiers",row.pack_key,row.pack_version,row.files_count)));if ui.add_enabled(row.client_size>0,egui::Button::new(crate::i18n::text("Télécharger le ZIP joueurs…"))).clicked(){download=Some(row.clone());}
+                if ui.add_enabled(!self.recovery_parent.trim().is_empty()&&self.caps.as_ref().is_some_and(|c|c.editable_download&&c.recovery_allowed),egui::Button::new(crate::i18n::text("Récupérer pour modifier…"))).clicked(){recover=Some(row.clone());}});});}
                     }
                 });
             });
             if busy {
-                let bytes=self.progress.load(Ordering::Relaxed);ui.horizontal(|ui|{ui.spinner();ui.label(&self.status);});
-                if self.total>0 {ui.add(egui::ProgressBar::new((bytes as f64/self.total as f64).min(1.0) as f32).show_percentage());if bytes>=self.total{ui.weak("Transfert terminé ; le serveur prépare les fichiers MPS…");}}
+                let bytes=self.progress.load(Ordering::Relaxed);ui.horizontal(|ui|{ui.spinner();ui.label(crate::i18n::text(&self.status));});
+                if self.total>0 {ui.add(egui::ProgressBar::new((bytes as f64/self.total as f64).min(1.0) as f32).show_percentage());if bytes>=self.total{ui.weak(crate::i18n::text("Transfert terminé ; le serveur prépare les fichiers MPS…"));}}
                 ctx.request_repaint_after(std::time::Duration::from_millis(100));
-            }else{ui.label(&self.status);}
-            if let Some(error)=&self.error{egui::ScrollArea::vertical().id_salt("openmps-error").max_height(100.0).show(ui,|ui|{ui.colored_label(crate::theme::ERROR,error);});}
+            }else{ui.label(crate::i18n::text(&self.status));}
+            if let Some(error)=&self.error{egui::ScrollArea::vertical().id_salt("openmps-error").max_height(100.0).show(ui,|ui|{ui.colored_label(crate::theme::ERROR,crate::i18n::text(error));});}
         });
         if !open && busy {
             self.status = "Opération en cours : attendre son résultat avant de fermer".into();
@@ -376,11 +376,11 @@ impl OpenMps {
         }
         if let Some(row) = download {
             if let Some(path) = rfd::FileDialog::new()
-                .set_title(
+                .set_title(crate::i18n::text(
                     "Enregistrer le ZIP joueurs (choisir un nouveau nom si le fichier existe)",
-                )
+                ))
                 .set_file_name(format!("client-{}-{}.zip", row.pack_key, row.pack_version))
-                .add_filter("Archive ZIP", &["zip"])
+                .add_filter(crate::i18n::text("Archive ZIP"), &["zip"])
                 .save_file()
             {
                 match self.client() {

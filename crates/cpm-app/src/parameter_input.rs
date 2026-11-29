@@ -98,7 +98,7 @@ fn text_input(
         .map(input_hint)
         .unwrap_or_else(|| "Valeur du paramètre".into());
     let mut edit = egui::TextEdit::singleline(&mut buffer)
-        .hint_text(hint)
+        .hint_text(crate::i18n::text(hint))
         .desired_width(f32::INFINITY);
     if let Some(color) = color {
         edit = edit.text_color(color);

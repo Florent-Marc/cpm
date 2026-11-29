@@ -37,5 +37,6 @@ pub fn apply(ctx: &egui::Context) {
     ctx.set_global_style(style);
 }
 pub fn primary(text: &str) -> egui::Button<'_> {
-    egui::Button::new(egui::RichText::new(text).color(Color32::WHITE)).fill(ACCENT)
+    egui::Button::new(egui::RichText::new(crate::i18n::text(text)).color(Color32::WHITE))
+        .fill(ACCENT)
 }

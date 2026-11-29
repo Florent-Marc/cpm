@@ -138,10 +138,14 @@ fn change(start: f64, delta: Vec2, unit: Vec2, snap: Option<f64>, resize: bool) 
 impl Gizmo {
     pub fn toolbar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.tool, Tool::Orbit, "Tourner");
-            ui.selectable_value(&mut self.tool, Tool::Move, "Déplacer");
-            ui.selectable_value(&mut self.tool, Tool::Resize, "Taille (boîte)");
-            ui.checkbox(&mut self.snap, "Grille");
+            ui.selectable_value(&mut self.tool, Tool::Orbit, crate::i18n::text("Tourner"));
+            ui.selectable_value(&mut self.tool, Tool::Move, crate::i18n::text("Déplacer"));
+            ui.selectable_value(
+                &mut self.tool,
+                Tool::Resize,
+                crate::i18n::text("Taille (boîte)"),
+            );
+            ui.checkbox(&mut self.snap, crate::i18n::text("Grille"));
             if self.step <= 0.0 {
                 self.step = 0.1;
             }
@@ -191,7 +195,7 @@ impl Gizmo {
             ui.painter().text(
                 rect.left_top() + egui::vec2(12.0, 12.0),
                 egui::Align2::LEFT_TOP,
-                "Sélectionner une roue, un volant ou une boîte",
+                crate::i18n::text("Sélectionner une roue, un volant ou une boîte"),
                 egui::FontId::proportional(13.0),
                 egui::Color32::WHITE,
             );
@@ -205,7 +209,7 @@ impl Gizmo {
                 ui.painter().text(
                     rect.left_top() + egui::vec2(12.0, 12.0),
                     egui::Align2::LEFT_TOP,
-                    error,
+                    crate::i18n::text(error),
                     egui::FontId::proportional(13.0),
                     egui::Color32::YELLOW,
                 );
@@ -293,12 +297,12 @@ impl Gizmo {
                 ui.painter().text(
                     rect.left_bottom() + egui::vec2(12.0, -12.0),
                     egui::Align2::LEFT_BOTTOM,
-                    format!(
+                    crate::i18n::text(format!(
                         "{} {} = {:.4} · relâcher pour appliquer",
                         drag.key,
                         ["X", "Y", "Z"][axis],
                         drag.current
-                    ),
+                    )),
                     egui::FontId::proportional(14.0),
                     colors[axis],
                 );

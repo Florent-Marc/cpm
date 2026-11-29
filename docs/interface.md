@@ -46,3 +46,11 @@ Sur un environnement qui ne prend pas en charge plusieurs fenêtres natives, egu
 Le déplacement et le redimensionnement des boîtes de collision affichent un aperçu en direct pendant le glissement. Les lignes sont recalculées seules, dans le même repère de caméra ; les modèles et textures ne sont pas rechargés pour ce placement. La configuration est validée au relâchement et Ctrl+Z annule le geste complet. Une actualisation complète en attente est différée pendant un glissement.
 
 Dans les modes **Déplacer** et **Taille (boîte)**, cliquer sur une pièce ou une ligne de collision permet de changer de sélection sans quitter le mode. Glisser dans la vue hors des poignées tourne la caméra ; glisser une poignée agit sur l’axe correspondant. Le bouton droit déplace la caméra et la molette zoome. La caméra reste fixe pendant la manipulation d’une poignée.
+
+## Langue de l’interface
+
+Dans **Aide → Langue / Language / Язык**, choisir **Français**, **English** ou **Русский**. Le changement s’applique sans redémarrage et le choix est mémorisé dans `settings.json`, à côté de l’exécutable. Les autres préférences déjà présentes sont conservées. Si le dossier est en lecture seule, CPM signale que la préférence ne peut pas être sauvegardée.
+
+Les menus, boutons, assistants, messages connus et aides intégrées sont traduits. Les noms des paramètres et sections DynamX restent en anglais : `Position`, `Shape_body`, `AttachedWheel`, etc. Les valeurs, références, noms de fichiers et documents ne sont jamais traduits ni réécrits par ce réglage. Les descriptions personnalisées et les messages retournés par le système ou un serveur restent dans leur langue d’origine lorsqu’aucune traduction intégrée ne correspond.
+
+Les traductions sont versionnées dans `crates/cpm-app/locales/fr.json`, `en.json` et `ru.json`, puis intégrées à l’exécutable. Aucun téléchargement ni service de traduction n’est nécessaire. Les trois catalogues utilisent les mêmes clés et variables de substitution ; les tests vérifient leur cohérence et la prise en charge des caractères cyrilliques. Les catalogues de paramètres dans `properties/` restent indépendants de ces traductions.

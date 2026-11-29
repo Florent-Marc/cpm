@@ -188,7 +188,7 @@ impl Preview {
             ctx.show_viewport_immediate(
                 egui::ViewportId::from_hash_of("cpm-model-preview"),
                 egui::ViewportBuilder::default()
-                    .with_title("CPM — Aperçu 3D")
+                    .with_title(crate::i18n::text("CPM — Aperçu 3D"))
                     .with_inner_size([1100.0, 760.0])
                     .with_min_inner_size([640.0, 400.0]),
                 |ui, _class| {
@@ -199,7 +199,8 @@ impl Preview {
                 },
             );
         } else {
-            egui::Window::new("Aperçu 3D — modèle")
+            egui::Window::new(crate::i18n::text("Aperçu 3D — modèle"))
+                .id(egui::Id::unique("Aperçu 3D — modèle"))
                 .open(&mut open)
                 .default_size([1000.0, 700.0])
                 .min_size([600.0, 400.0])
@@ -217,48 +218,50 @@ impl Preview {
                 "Détacher la fenêtre…"
             };
             if ui
-                .button(label)
-                .on_hover_text("Une fenêtre séparée peut être déplacée sur un autre écran")
+                .button(crate::i18n::text(label))
+                .on_hover_text(crate::i18n::text(
+                    "Une fenêtre séparée peut être déplacée sur un autre écran",
+                ))
                 .clicked()
             {
                 self.detached = !self.detached;
                 ui.ctx().request_repaint();
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
-            if ui.button("Fermer l’aperçu").clicked() {
+            if ui.button(crate::i18n::text("Fermer l’aperçu")).clicked() {
                 self.close_requested = true;
                 ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
             }
             ui.add(egui::Label::new(&self.path).truncate())
-                .on_hover_text(&self.path);
+                .on_hover_text(crate::i18n::text(&self.path));
         });
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Recentrer").clicked() {
+            if ui.button(crate::i18n::text("Recentrer")).clicked() {
                 self.yaw = -0.6;
                 self.pitch = 0.25;
                 self.zoom = 0.9;
                 self.pan = egui::Vec2::ZERO;
             }
-            if ui.button("Face").clicked() {
+            if ui.button(crate::i18n::text("Face")).clicked() {
                 self.yaw = 0.0;
                 self.pitch = 0.0;
             }
-            if ui.button("Côté").clicked() {
+            if ui.button(crate::i18n::text("Côté")).clicked() {
                 self.yaw = std::f32::consts::FRAC_PI_2;
                 self.pitch = 0.0;
             }
-            if ui.button("Dessus").clicked() {
+            if ui.button(crate::i18n::text("Dessus")).clicked() {
                 self.yaw = 0.0;
                 self.pitch = std::f32::consts::FRAC_PI_2;
             }
-            ui.label(&self.statistics);
+            ui.label(crate::i18n::text(&self.statistics));
         });
         ui.add_enabled_ui(self.interactive, |ui| self.gizmo.toolbar(ui));
         ui.small("Clic : sélectionner · Glisser hors poignées : tourner · Molette : zoomer · Bouton droit : déplacer");
 
         egui::Panel::left("preview-options").default_size(260.0).min_size(200.0).max_size((ui.available_width()*0.48).max(200.0)).resizable(true).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("preview-controls").show(ui, |ui| {
-            ui.checkbox(&mut self.live,"Actualisation automatique");
+            ui.checkbox(&mut self.live,crate::i18n::text("Actualisation automatique"));
             if self.variant_names.len()>1 {
                 let before=self.variant;
                 egui::ComboBox::from_id_salt("texture-variant").selected_text(&self.variant_names[self.variant]).show_ui(ui,|ui|{
@@ -267,27 +270,27 @@ impl Preview {
                 if before!=self.variant{self.reload_requested=true;ui.ctx().request_repaint();}
             }
             ui.vertical(|ui| {
-                ui.checkbox(&mut self.use_textures,"Afficher les textures");
-                ui.checkbox(&mut self.show_collisions,format!("Afficher les collisions ({})",self.collision_names.len())).on_hover_text(format!("Boîtes Shape… en fil de fer, visibles à travers le modèle. Les collisions générées automatiquement ne sont pas affichées.\n{}",self.collision_names.join("\n")));
+                ui.checkbox(&mut self.use_textures,crate::i18n::text("Afficher les textures"));
+                ui.checkbox(&mut self.show_collisions,crate::i18n::text(format!("Afficher les collisions ({})",self.collision_names.len()))).on_hover_text(crate::i18n::text(format!("Boîtes Shape… en fil de fer, visibles à travers le modèle. Les collisions générées automatiquement ne sont pas affichées.\n{}",self.collision_names.join("\n"))));
             });
             if !self.parts.is_empty() {
                 egui::CollapsingHeader::new(format!("Pièces ({})",self.parts.len())).default_open(true).show(ui,|ui| {
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Tout afficher").clicked(){for p in &mut self.parts{p.visible=true;}}
-                        if ui.button("Tout masquer").clicked(){for p in &mut self.parts{p.visible=false;}}
+                        if ui.button(crate::i18n::text("Tout afficher")).clicked(){for p in &mut self.parts{p.visible=true;}}
+                        if ui.button(crate::i18n::text("Tout masquer")).clicked(){for p in &mut self.parts{p.visible=false;}}
                     });
                     let mut isolate=None;
                     egui::ScrollArea::vertical().id_salt("obj-parts").show(ui,|ui| {
                         let mut groups:std::collections::BTreeMap<String,Vec<usize>>=std::collections::BTreeMap::new();
-                        for (index,part) in self.parts.iter().enumerate(){groups.entry(part.name.split_once('/').map(|(group,_)|group.to_owned()).unwrap_or("Modèle principal".into())).or_default().push(index);}
+                        for (index,part) in self.parts.iter().enumerate(){groups.entry(part.name.split_once('/').map(|(group,_)|group.to_owned()).unwrap_or_else(||crate::i18n::text("Modèle principal"))).or_default().push(index);}
                         for (group,indices) in groups {
                             egui::CollapsingHeader::new(group).default_open(true).show(ui,|ui|{
                                 for index in indices {
                                     let part=&mut self.parts[index];
                                     ui.push_id(index,|ui|{ui.horizontal(|ui|{
                                         ui.checkbox(&mut part.visible,"");
-                                        if ui.add(egui::Button::selectable(part.section.is_some()&&self.selected==part.section,part.name.split_once('/').map(|(_,name)|name).unwrap_or(&part.name)).truncate()).on_hover_text(&part.details).clicked(){self.selected=part.section;self.selection_changed=Some(part.section);}
-                                        if ui.small_button("Isoler").clicked(){isolate=Some(index);}
+                                        if ui.add(egui::Button::selectable(part.section.is_some()&&self.selected==part.section,part.name.split_once('/').map(|(_,name)|name).unwrap_or(&part.name)).truncate()).on_hover_text(crate::i18n::text(&part.details)).clicked(){self.selected=part.section;self.selection_changed=Some(part.section);}
+                                        if ui.small_button(crate::i18n::text("Isoler")).clicked(){isolate=Some(index);}
                                     });});
                                 }
                             });
@@ -297,12 +300,12 @@ impl Preview {
                 });
             }
             if !self.warnings.is_empty(){
-                ui.collapsing(format!("Avertissements ({})",self.warnings.len()),|ui|{
-                    egui::ScrollArea::vertical().id_salt("obj-warnings").max_height(100.0).show(ui,|ui|{for warning in &self.warnings{ui.colored_label(egui::Color32::YELLOW,warning);}});
+                ui.collapsing(crate::i18n::text(format!("Avertissements ({})",self.warnings.len())),|ui|{
+                    egui::ScrollArea::vertical().id_salt("obj-warnings").max_height(100.0).show(ui,|ui|{for warning in &self.warnings{ui.colored_label(egui::Color32::YELLOW,crate::i18n::text(warning));}});
                 });
             }
-            if self.receiver.is_some() { ui.spinner(); ui.label("Chargement du modèle…"); }
-            if let Some(error) = &self.error { ui.colored_label(egui::Color32::LIGHT_RED,error); }
+            if self.receiver.is_some() { ui.spinner(); ui.label(crate::i18n::text("Chargement du modèle…")); }
+            if let Some(error) = &self.error { ui.colored_label(egui::Color32::LIGHT_RED,crate::i18n::text(error)); }
 
             });
         });

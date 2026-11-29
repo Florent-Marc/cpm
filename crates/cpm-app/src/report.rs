@@ -53,29 +53,29 @@ impl Report {
         }
         let mut action = Action::None;
         let mut open = true;
-        egui::Window::new("Diagnostic du pack").open(&mut open).default_size([720.0,450.0]).collapsible(false).show(ctx,|ui| {
+        egui::Window::new(crate::i18n::text("Diagnostic du pack")).id(egui::Id::unique("Diagnostic du pack")).open(&mut open).default_size([720.0,450.0]).collapsible(false).show(ctx,|ui| {
             let errors=self.issues.iter().filter(|i|i.severity==Severity::Error).count();
-            ui.label(format!("{errors} erreur(s) · {} avertissement(s)",self.issues.len()-errors));
-            ui.weak("Clique une ligne pour ouvrir la configuration et sa section. Relance le contrôle après correction.");
-            if self.receiver.is_some(){ui.spinner();ui.label("Analyse des configurations et références…");}
-            if let Some(error)=&self.error{ui.colored_label(crate::theme::ERROR,error);}
+            ui.label(crate::i18n::text(format!("{errors} erreur(s) · {} avertissement(s)",self.issues.len()-errors)));
+            ui.weak(crate::i18n::text("Clique une ligne pour ouvrir la configuration et sa section. Relance le contrôle après correction."));
+            if self.receiver.is_some(){ui.spinner();ui.label(crate::i18n::text("Analyse des configurations et références…"));}
+            if let Some(error)=&self.error{ui.colored_label(crate::theme::ERROR,crate::i18n::text(error));}
             egui::ScrollArea::vertical().max_height(340.0).show(ui,|ui| {
                 for issue in &self.issues {
                     let color=if issue.severity==Severity::Error{crate::theme::ERROR}else{crate::theme::WARNING};
-                    if ui.button(egui::RichText::new(format!("{} · {} : {}",issue.path.display(),issue.parameter,issue.message)).color(color)).clicked(){action=Action::Jump(issue.clone());}
+                    if ui.button(egui::RichText::new(format!("{} · {} : {}",issue.path.display(),issue.parameter,crate::i18n::text(&issue.message))).color(color)).clicked(){action=Action::Jump(issue.clone());}
                 }
             });
-            if self.export && errors > 0 { ui.colored_label(crate::theme::WARNING, "Forcer ignore les erreurs de configuration ; le pack exporté peut ne pas fonctionner en jeu."); }
+            if self.export && errors > 0 { ui.colored_label(crate::theme::WARNING,crate::i18n::text("Forcer ignore les erreurs de configuration ; le pack exporté peut ne pas fonctionner en jeu.")); }
             ui.horizontal(|ui| {
                 let ready = self.receiver.is_none() && self.error.is_none();
                 if self.export {
-                    if ui.add_enabled(ready && !self.issues.is_empty(), egui::Button::new("Corriger")).clicked() {
+                    if ui.add_enabled(ready && !self.issues.is_empty(), egui::Button::new(crate::i18n::text("Corriger"))).clicked() {
                         action = self.issues.iter().find(|i| i.severity == Severity::Error).or(self.issues.first()).cloned().map(Action::Jump).unwrap_or(Action::Close);
                     }
                     let label = if errors > 0 { "Forcer l’export" } else { "Continuer vers l’export" };
                     if ui.add_enabled(ready, egui::Button::new(label)).clicked() {action = Action::Export { force: errors > 0 };}
                 }
-                if ui.button("Fermer").clicked(){action=Action::Close;}
+                if ui.button(crate::i18n::text("Fermer")).clicked(){action=Action::Close;}
             });
         });
         if !open {

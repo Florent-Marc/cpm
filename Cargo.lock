@@ -612,6 +612,7 @@ dependencies = [
  "cpm-core",
  "eframe",
  "keyring",
+ "regex",
  "rfd",
  "semver",
  "serde",
