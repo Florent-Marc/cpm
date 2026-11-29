@@ -4,6 +4,7 @@
 )]
 
 mod audio;
+mod audio_simulator;
 mod autosave;
 mod bulk;
 mod creation;
@@ -75,6 +76,7 @@ struct CpmApp {
     language_prompt: Option<i18n::LanguagePicker>,
     autosave: Option<autosave::Autosave>,
     audio: Option<audio::Audio>,
+    engine_sound: Option<audio_simulator::Simulator>,
     gl: Option<std::sync::Arc<eframe::glow::Context>>,
     openmps: openmps::OpenMps,
     preview: Option<preview::Preview>,
@@ -115,6 +117,40 @@ struct CpmApp {
 }
 
 impl CpmApp {
+    fn start_engine_sound(&mut self, ctx: &egui::Context) {
+        let preferred = self.editor.as_ref().and_then(|editor| {
+            if editor
+                .path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("sound"))
+            {
+                return Some(editor.path.clone());
+            }
+            let name = editor
+                .document
+                .properties()
+                .iter()
+                .find(|p| p.section.is_none() && p.key == "DefaultSounds")?
+                .value
+                .rsplit('.')
+                .next()?;
+            self.pack
+                .as_ref()?
+                .configs()
+                .iter()
+                .find(|p| {
+                    p.file_stem().is_some_and(|s| {
+                        s.to_string_lossy() == name
+                            || s.to_string_lossy() == format!("sounds_{name}")
+                    })
+                })
+                .cloned()
+        });
+        self.audio = None;
+        self.engine_sound = self.pack.clone().map(|pack| {
+            audio_simulator::Simulator::new(pack, self.documents(), preferred, ctx.clone())
+        });
+    }
     fn load_recent(&mut self) {
         match std::env::current_exe()
             .map_err(|e| e.to_string())
@@ -193,6 +229,7 @@ impl CpmApp {
         }
         self.preview = None;
         self.audio = None;
+        self.engine_sound = None;
         self.model_browser = None;
         self.search = search::Search::default();
         if path.is_file()
@@ -447,6 +484,7 @@ impl CpmApp {
 
     fn adopt_export(&mut self, path: &std::path::Path) {
         self.audio = None;
+        self.engine_sound = None;
         if let (Some(autosave), Some(pack)) = (&mut self.autosave, &self.pack) {
             autosave.resolve(pack.source());
         }
@@ -661,6 +699,7 @@ impl CpmApp {
     }
     fn discard_draft(&mut self) {
         self.audio = None;
+        self.engine_sound = None;
         self.pack = None;
         self.editor = None;
         self.cached.clear();
@@ -884,7 +923,12 @@ impl CpmApp {
         {
             ui.disable();
         }
-        if !self.modal() && !self.search.open && self.model_browser.is_none() {
+        if !self.modal()
+            && !self.search.open
+            && self.model_browser.is_none()
+            && self.engine_sound.is_none()
+            && self.audio.is_none()
+        {
             let redo = ctx.input_mut(|i| {
                 i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, egui::Key::Z)
                     || i.consume_key(egui::Modifiers::CTRL, egui::Key::Y)
@@ -995,6 +1039,9 @@ impl CpmApp {
                     }
                 });
                 ui.menu_button(crate::i18n::text("Outils"),|ui|{
+
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(i18n::text("Simulation sonore moteur"))).clicked(){self.start_engine_sound(&ctx);ui.close();}
+
                     if ui.add_enabled(self.pack.is_some(), egui::Button::new(i18n::text("Sons du pack"))).clicked() { self.audio = self.pack.clone().map(|p| audio::Audio::new(p, self.documents(), ctx.clone())); ui.close(); }
 
                     if ui.button(crate::i18n::text("Brouillons récupérables")).clicked() { if let Some(a) = &mut self.autosave { a.open = true; } ui.close(); }
@@ -1398,6 +1445,38 @@ impl CpmApp {
                 .pack
                 .clone()
                 .map(|p| audio::Audio::new(p, self.documents(), ctx.clone()));
+        }
+        if self.audio.is_some()
+            || self
+                .engine_sound
+                .as_ref()
+                .is_some_and(|s| !s.matches(self.pack.as_ref()))
+        {
+            self.engine_sound = None;
+        }
+        if let Some(mut simulator) = self.engine_sound.take() {
+            let (keep, action) = simulator.show(&ctx);
+            if keep {
+                match action {
+                    Some(audio_simulator::Action::Refresh) => self.start_engine_sound(&ctx),
+                    Some(audio_simulator::Action::Locate(path, section)) if !self.modal() => {
+                        if let Some(index) = self
+                            .pack
+                            .as_ref()
+                            .and_then(|p| p.configs().iter().position(|p| *p == path))
+                        {
+                            self.switch_config(index);
+                            self.selected_section = Some(section);
+                            self.pending_scroll = Some(Some(section));
+                            if let Some(editor) = &mut self.editor {
+                                editor.focus_key = Some("Sound".into());
+                            }
+                        }
+                        self.engine_sound = Some(simulator);
+                    }
+                    _ => self.engine_sound = Some(simulator),
+                }
+            }
         }
         if let Some(mut audio) = self.audio.take() {
             let (keep, action) = audio.show(&ctx);

@@ -697,5 +697,14 @@
   "RPMRange invalide : {}": "Invalid RPMRange: {}",
   "SpeedRange invalide : {}": "Invalid SpeedRange: {}",
   "Choisir une roue, un siège, un volant ou une boîte de collision": "Choose a wheel, seat, steering wheel or collision box",
-  "Sélectionner une roue, un siège, un volant ou une boîte": "Select a wheel, seat, steering wheel or box"
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Select a wheel, seat, steering wheel or box",
+  "Simulation sonore moteur": "Engine sound simulation",
+  "Écoute par RPM avec transition entre plages · approximation sans acoustique Minecraft ni événements d’addon.": "RPM preview with range crossfades · approximation without Minecraft acoustics or addon events.",
+  "Aucune configuration de sons moteur": "No engine sound configurations",
+  "Intérieur": "Interior",
+  "Extérieur": "Exterior",
+  "Jouer le démarrage": "Play startup sound",
+  "Aucune plage sonore à ce régime": "No sound range at this RPM",
+  "Simulation sonore interrompue": "Sound simulation interrupted",
+  "PitchRange invalide pour l’écoute": "Invalid PitchRange for playback"
 }

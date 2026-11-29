@@ -697,5 +697,14 @@
   "RPMRange invalide : {}": "RPMRange invalide : {}",
   "SpeedRange invalide : {}": "SpeedRange invalide : {}",
   "Choisir une roue, un siège, un volant ou une boîte de collision": "Choisir une roue, un siège, un volant ou une boîte de collision",
-  "Sélectionner une roue, un siège, un volant ou une boîte": "Sélectionner une roue, un siège, un volant ou une boîte"
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Sélectionner une roue, un siège, un volant ou une boîte",
+  "Simulation sonore moteur": "Simulation sonore moteur",
+  "Écoute par RPM avec transition entre plages · approximation sans acoustique Minecraft ni événements d’addon.": "Écoute par RPM avec transition entre plages · approximation sans acoustique Minecraft ni événements d’addon.",
+  "Aucune configuration de sons moteur": "Aucune configuration de sons moteur",
+  "Intérieur": "Intérieur",
+  "Extérieur": "Extérieur",
+  "Jouer le démarrage": "Jouer le démarrage",
+  "Aucune plage sonore à ce régime": "Aucune plage sonore à ce régime",
+  "Simulation sonore interrompue": "Simulation sonore interrompue",
+  "PitchRange invalide pour l’écoute": "PitchRange invalide pour l’écoute"
 }

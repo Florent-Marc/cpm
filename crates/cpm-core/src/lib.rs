@@ -53,3 +53,6 @@ pub use bulk::{BulkDocument, BulkOperation, BulkPlan, BulkRequest};
 
 mod recovery;
 pub use recovery::recover_pack_archive;
+
+mod engine_sound;
+pub use engine_sound::{EngineSoundTrack, SoundMix};

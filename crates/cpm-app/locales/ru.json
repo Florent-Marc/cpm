@@ -697,5 +697,14 @@
   "RPMRange invalide : {}": "Недопустимый RPMRange: {}",
   "SpeedRange invalide : {}": "Недопустимый SpeedRange: {}",
   "Choisir une roue, un siège, un volant ou une boîte de collision": "Выберите колесо, сиденье, руль или коллизию",
-  "Sélectionner une roue, un siège, un volant ou une boîte": "Выберите колесо, сиденье, руль или коробку"
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Выберите колесо, сиденье, руль или коробку",
+  "Simulation sonore moteur": "Симуляция звука двигателя",
+  "Écoute par RPM avec transition entre plages · approximation sans acoustique Minecraft ni événements d’addon.": "Предпрослушивание по RPM с переходами · без акустики Minecraft и событий аддонов.",
+  "Aucune configuration de sons moteur": "Нет конфигураций звуков двигателя",
+  "Intérieur": "Внутри",
+  "Extérieur": "Снаружи",
+  "Jouer le démarrage": "Звук запуска",
+  "Aucune plage sonore à ce régime": "Нет звукового диапазона для этих RPM",
+  "Simulation sonore interrompue": "Симуляция звука прервана",
+  "PitchRange invalide pour l’écoute": "Недопустимый PitchRange для воспроизведения"
 }
