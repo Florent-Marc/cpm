@@ -695,5 +695,7 @@
   "Glisser les extrémités du rapport ou modifier ses plages ici.": "Glisser les extrémités du rapport ou modifier ses plages ici.",
   "Renseigner la plage": "Renseigner la plage",
   "RPMRange invalide : {}": "RPMRange invalide : {}",
-  "SpeedRange invalide : {}": "SpeedRange invalide : {}"
+  "SpeedRange invalide : {}": "SpeedRange invalide : {}",
+  "Choisir une roue, un siège, un volant ou une boîte de collision": "Choisir une roue, un siège, un volant ou une boîte de collision",
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Sélectionner une roue, un siège, un volant ou une boîte"
 }

@@ -695,5 +695,7 @@
   "Glisser les extrémités du rapport ou modifier ses plages ici.": "Drag gear endpoints or edit its ranges here.",
   "Renseigner la plage": "Set range",
   "RPMRange invalide : {}": "Invalid RPMRange: {}",
-  "SpeedRange invalide : {}": "Invalid SpeedRange: {}"
+  "SpeedRange invalide : {}": "Invalid SpeedRange: {}",
+  "Choisir une roue, un siège, un volant ou une boîte de collision": "Choose a wheel, seat, steering wheel or collision box",
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Select a wheel, seat, steering wheel or box"
 }

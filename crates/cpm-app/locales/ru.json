@@ -695,5 +695,7 @@
   "Glisser les extrémités du rapport ou modifier ses plages ici.": "Перетаскивайте границы передачи или изменяйте диапазоны здесь.",
   "Renseigner la plage": "Задать диапазон",
   "RPMRange invalide : {}": "Недопустимый RPMRange: {}",
-  "SpeedRange invalide : {}": "Недопустимый SpeedRange: {}"
+  "SpeedRange invalide : {}": "Недопустимый SpeedRange: {}",
+  "Choisir une roue, un siège, un volant ou une boîte de collision": "Выберите колесо, сиденье, руль или коллизию",
+  "Sélectionner une roue, un siège, un volant ou une boîte": "Выберите колесо, сиденье, руль или коробку"
 }

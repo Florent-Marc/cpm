@@ -1758,7 +1758,10 @@ impl CpmApp {
                                         s.name.to_ascii_lowercase().starts_with("shape")
                                     });
                                 preview.sync_document(editor.document.clone());
-                                if is_collision && fast_collision {
+                                if (is_collision
+                                    || ["Position", "ShapePosition"].contains(&edit.key.as_str()))
+                                    && fast_collision
+                                {
                                     collision_applied = true;
                                 } else {
                                     preview.reload_requested = true;

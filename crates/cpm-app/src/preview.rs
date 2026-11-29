@@ -19,6 +19,8 @@ pub struct Preview {
     pub live: bool,
     document: cpm_core::Document,
     collision_source: String,
+    geometry_document: cpm_core::Document,
+    loading_document: cpm_core::Document,
     collision_wires: Vec<cpm_core::CollisionWire>,
     gizmo: gizmo::Gizmo,
     edits: Vec<GizmoEdit>,
@@ -61,6 +63,8 @@ impl Preview {
             cancel,
             interactive: true,
             live: true,
+            geometry_document: document.clone(),
+            loading_document: document.clone(),
             document,
             collision_source: String::new(),
             collision_wires: Vec::new(),
@@ -118,6 +122,7 @@ impl Preview {
     }
     pub fn refresh(&mut self, request: ObjRequest, ctx: &egui::Context) {
         self.document = request.document().clone();
+        self.loading_document = self.document.clone();
         self.variant_names = request.variant_names();
         if self.variant >= self.variant_names.len() {
             self.variant = 0;
@@ -189,6 +194,7 @@ impl Preview {
                         let gl = gl.ok_or("Le moteur OpenGL de l’aperçu n’est pas disponible")?;
                         let gpu = GpuMesh::new(gl.clone(), &mesh)?;
                         self.collision_source.clear();
+                        self.geometry_document = self.loading_document.clone();
                         self.geometry = Some(Arc::new(mesh));
                         Ok(gpu)
                     });
@@ -339,7 +345,7 @@ impl Preview {
             }
             if ui.add_enabled(self.interactive && self.geometry.is_some() && self.receiver.is_none() && !self.gizmo.active() && self.selected_part.is_some(), egui::Button::new(crate::i18n::text("Créer une collision sur la pièce"))).on_hover_text(crate::i18n::text("Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.")).clicked() {
                 if let (Some(geometry), Some(part)) = (&self.geometry, self.selected_part) {
-                    match geometry.fitted_collision(&self.document, part) {
+                    match translated_geometry(geometry, &self.geometry_document, &self.document).fitted_collision(&self.document, part) {
                         Ok(document) => { self.show_collisions = true; self.replacement = Some((self.document.source().into(), document)); },
                         Err(error) => self.error = Some(error),
                     }
@@ -398,15 +404,43 @@ impl Preview {
                         .filter(|w| !self.hidden_sections.contains(&w.section))
                         .cloned()
                         .collect();
-                    if let Some(section) = picking::pick_wires(&wires, view, rect, pos)
+                    let seat = self
+                        .document
+                        .sections()
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, s)| {
+                            s.name.to_ascii_lowercase().contains("seat")
+                                && !self.hidden_sections.contains(i)
+                        })
+                        .filter_map(|(i, _)| {
+                            let world = section_position(&self.document, i)?;
+                            let distance =
+                                picking::project(geometry.normalize_point(world), view, rect)
+                                    .0
+                                    .distance(pos);
+                            (distance < 10.0).then_some((i, distance))
+                        })
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .map(|(i, _)| i);
+                    if let Some(section) = seat {
+                        self.selected_part = None;
+                        self.selected = Some(section);
+                        self.selection_changed = Some(Some(section));
+                    } else if let Some(section) = picking::pick_wires(&wires, view, rect, pos)
                         .filter(|_| self.show_collisions)
                     {
                         self.selected_part = None;
                         self.selected = section;
                         self.selection_changed = Some(section);
-                    } else if let Some(index) =
-                        picking::pick_part(geometry, &visible, view, rect, pos)
-                    {
+                    } else if let Some(index) = picking::pick_translated(
+                        geometry,
+                        &visible,
+                        view,
+                        rect,
+                        pos,
+                        &placement_offsets(geometry, &self.geometry_document, &self.document),
+                    ) {
                         self.selected_part = Some(index);
                         self.selected = geometry.parts[index].section;
                         self.selection_changed = Some(self.selected);
@@ -426,6 +460,19 @@ impl Preview {
                 let collisions = false;
                 let selected = self.selected;
                 let selected_part = self.selected_part;
+                let draft = self.gizmo.preview_document(&self.document);
+                let translations = self
+                    .geometry
+                    .as_ref()
+                    .map(|g| {
+                        placement_offsets(
+                            g,
+                            &self.geometry_document,
+                            draft.as_ref().unwrap_or(&self.document),
+                        )
+                    })
+                    .unwrap_or_default();
+
                 let aspect = rect.width() / rect.height();
                 let callback = egui_glow::CallbackFn::new(move |_info, painter| {
                     mesh.paint(
@@ -438,6 +485,7 @@ impl Preview {
                             show_collisions: collisions,
                             selected,
                             selected_part,
+                            translations: &translations,
                         },
                     );
                 });
@@ -455,17 +503,13 @@ impl Preview {
                 }
             }
             if let Some(geometry) = &self.geometry {
-                for (index, section) in
-                    self.document
-                        .sections()
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, s)| {
-                            s.name.to_ascii_lowercase().contains("seat")
-                                && !self.hidden_sections.contains(i)
-                        })
-                {
-                    if let Some(position) = section_position(&self.document, index) {
+                let draft = self.gizmo.preview_document(&self.document);
+                let document = draft.as_ref().unwrap_or(&self.document);
+                for (index, section) in document.sections().iter().enumerate().filter(|(i, s)| {
+                    s.name.to_ascii_lowercase().contains("seat")
+                        && !self.hidden_sections.contains(i)
+                }) {
+                    if let Some(position) = section_position(document, index) {
                         let point =
                             picking::project(geometry.normalize_point(position), view, rect).0;
                         let color = if self.selected == Some(index) {
@@ -536,6 +580,45 @@ impl Preview {
     }
 }
 
+fn placement_offsets(
+    mesh: &ObjMesh,
+    base: &cpm_core::Document,
+    document: &cpm_core::Document,
+) -> std::collections::BTreeMap<usize, [f32; 3]> {
+    let mut result = std::collections::BTreeMap::new();
+    for section in mesh.parts.iter().filter_map(|p| p.section) {
+        if let (Some(old), Some(new)) = (
+            section_position(base, section),
+            section_position(document, section),
+        ) {
+            let a = mesh.normalize_point(old);
+            let b = mesh.normalize_point(new);
+            result.insert(section, std::array::from_fn(|i| b[i] - a[i]));
+        }
+    }
+    result
+}
+fn translated_geometry(
+    mesh: &ObjMesh,
+    base: &cpm_core::Document,
+    document: &cpm_core::Document,
+) -> ObjMesh {
+    let translations = placement_offsets(mesh, base, document);
+    let mut moved = mesh.clone();
+    for part in &mesh.parts {
+        if let Some(offset) = part.section.and_then(|s| translations.get(&s)) {
+            for batch in &part.batches {
+                for vertex in &mut moved.vertices[batch.first..batch.first + batch.count] {
+                    for i in 0..3 {
+                        vertex[i] += offset[i];
+                    }
+                }
+            }
+        }
+    }
+    moved
+}
+
 fn section_position(document: &cpm_core::Document, section: usize) -> Option<[f64; 3]> {
     let vector = |section, key| -> Option<[f64; 3]> {
         let value = &document
@@ -569,12 +652,13 @@ struct View {
     zoom: f32,
     pan: egui::Vec2,
 }
-#[derive(Clone, Copy)]
-struct DrawOptions {
+#[derive(Clone)]
+struct DrawOptions<'a> {
     use_textures: bool,
     show_collisions: bool,
     selected: Option<usize>,
     selected_part: Option<usize>,
+    translations: &'a std::collections::BTreeMap<usize, [f32; 3]>,
 }
 struct DrawBatch {
     section: Option<usize>,
@@ -772,13 +856,14 @@ impl GpuMesh {
         view: View,
         aspect: f32,
         visible: &[bool],
-        options: DrawOptions,
+        options: DrawOptions<'_>,
     ) {
         let DrawOptions {
             use_textures,
             show_collisions,
             selected,
             selected_part,
+            translations,
         } = options;
         unsafe {
             gl.enable(glow::DEPTH_TEST);
@@ -825,10 +910,25 @@ impl GpuMesh {
                         use_textures,
                         (selected.is_some() && batch.section == selected)
                             || selected_part == Some(batch.part),
+                        batch
+                            .section
+                            .and_then(|s| translations.get(&s))
+                            .copied()
+                            .unwrap_or([0.0; 3]),
                     );
                 }
             }
-            transparent.sort_by(|a, b| depth(a.center, view).total_cmp(&depth(b.center, view)));
+            transparent.sort_by(|a, b| {
+                let center = |batch: &DrawBatch| {
+                    let delta = batch
+                        .section
+                        .and_then(|s| translations.get(&s))
+                        .copied()
+                        .unwrap_or([0.0; 3]);
+                    std::array::from_fn(|i| batch.center[i] + delta[i])
+                };
+                depth(center(a), view).total_cmp(&depth(center(b), view))
+            });
             gl.enable(glow::BLEND);
             gl.blend_func_separate(
                 glow::SRC_ALPHA,
@@ -844,9 +944,21 @@ impl GpuMesh {
                     use_textures,
                     (selected.is_some() && batch.section == selected)
                         || selected_part == Some(batch.part),
+                    batch
+                        .section
+                        .and_then(|s| translations.get(&s))
+                        .copied()
+                        .unwrap_or([0.0; 3]),
                 );
             }
             if show_collisions {
+                gl.uniform_3_f32(
+                    gl.get_uniform_location(self.program, "u_translation")
+                        .as_ref(),
+                    0.0,
+                    0.0,
+                    0.0,
+                );
                 gl.disable(glow::DEPTH_TEST);
                 gl.disable(glow::BLEND);
                 gl.uniform_1_i32(gl.get_uniform_location(self.program, "u_unlit").as_ref(), 1);
@@ -885,8 +997,22 @@ impl GpuMesh {
             gl.disable(glow::DEPTH_TEST);
         }
     }
-    fn draw(&self, gl: &glow::Context, batch: &DrawBatch, use_textures: bool, selected: bool) {
+    fn draw(
+        &self,
+        gl: &glow::Context,
+        batch: &DrawBatch,
+        use_textures: bool,
+        selected: bool,
+        translation: [f32; 3],
+    ) {
         unsafe {
+            gl.uniform_3_f32(
+                gl.get_uniform_location(self.program, "u_translation")
+                    .as_ref(),
+                translation[0],
+                translation[1],
+                translation[2],
+            );
             let texture = batch
                 .texture
                 .filter(|_| use_textures)
@@ -933,6 +1059,7 @@ out vec2 v_uv;
 uniform vec2 u_angles;
 uniform vec2 u_scale;
 uniform vec2 u_pan;
+uniform vec3 u_translation;
 out vec3 v_normal;
 vec3 rotate(vec3 p) {
     float c=cos(u_angles.x), s=sin(u_angles.x);
@@ -941,7 +1068,7 @@ vec3 rotate(vec3 p) {
     return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);
 }
 void main() {
-    vec3 p=rotate(a_position);
+    vec3 p=rotate(a_position+u_translation);
     gl_Position=vec4(p.xy*u_scale+u_pan,-p.z*0.5,1.0);
     v_normal=rotate(a_normal);
     v_uv=a_uv;
@@ -1079,6 +1206,39 @@ mod window_tests {
             egui::epaint::Shape::Vec(v) => v.iter().find_map(|s| find(s, label)),
             _ => None,
         }
+    }
+    #[test]
+    fn placement_offsets_move_render_picking_and_fitted_collisions_together() {
+        let mut mesh = ObjMesh::parse(b"v -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3\n").unwrap();
+        mesh.parts[0].section = Some(0);
+        let base = cpm_core::Document::parse(
+            "ScaleModifier: 2 3 4\nWheelFrontLeft{\nPosition: 0 0 0\n}\n",
+        )
+        .unwrap();
+        let moved = cpm_core::Document::parse(
+            "ScaleModifier: 2 3 4\nWheelFrontLeft{\nPosition: 2 0 0\n}\n",
+        )
+        .unwrap();
+        let offsets = placement_offsets(&mesh, &base, &moved);
+        let expected = mesh.normalize_point([4.0, 0.0, 0.0])[0] - mesh.normalize_point([0.0; 3])[0];
+        assert!((offsets[&0][0] - expected).abs() < 1e-6);
+        let translated = translated_geometry(&mesh, &base, &moved);
+        assert!((translated.vertices[0][0] - mesh.vertices[0][0] - expected).abs() < 1e-6);
+        let view = View {
+            yaw: 0.0,
+            pitch: 0.0,
+            zoom: 0.1,
+            pan: egui::Vec2::ZERO,
+        };
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let center = picking::project([offsets[&0][0], 0.0, 0.0], view, rect).0;
+        assert_eq!(
+            picking::pick_translated(&mesh, &[true], view, rect, center, &offsets),
+            Some(0)
+        );
+        let collision = translated.fitted_collision(&moved, 0).unwrap();
+        assert_eq!(collision.sections().len(), 2);
+        assert_eq!(mesh.vertices[0][0], -1.0 / 2.0f32.sqrt());
     }
     #[test]
     fn scene_search_retains_only_matching_parts_and_selects_main_geometry() {

@@ -74,11 +74,12 @@ fn control(document: &Document, section: usize, resize: bool) -> Result<Control,
         .ok_or("Sélectionner une section")?;
     let name = info.name.to_ascii_lowercase();
     if info.parent.is_some()
-        || !["wheel", "steeringwheel", "shape"]
+        || !["wheel", "steeringwheel", "shape", "driverseat", "passenger"]
             .iter()
             .any(|p| name.starts_with(p))
+            && !name.contains("seat")
     {
-        return Err("Choisir une roue, un volant ou une boîte de collision");
+        return Err("Choisir une roue, un siège, un volant ou une boîte de collision");
     }
     if resize && !name.starts_with("shape") {
         return Err("Le redimensionnement concerne les boîtes Shape…");
@@ -195,7 +196,7 @@ impl Gizmo {
             ui.painter().text(
                 rect.left_top() + egui::vec2(12.0, 12.0),
                 egui::Align2::LEFT_TOP,
-                crate::i18n::text("Sélectionner une roue, un volant ou une boîte"),
+                crate::i18n::text("Sélectionner une roue, un siège, un volant ou une boîte"),
                 egui::FontId::proportional(13.0),
                 egui::Color32::WHITE,
             );
@@ -335,6 +336,20 @@ impl Gizmo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn seats_wheels_and_steering_share_placement_and_only_boxes_resize() {
+        for name in [
+            "DriverSeat",
+            "PassengerFrontSeat",
+            "FrontSeat",
+            "WheelFrontLeft",
+            "SteeringWheel",
+        ] {
+            let doc = Document::parse(&format!("{name}{{\nPosition: 1 2 3\n}}\n")).unwrap();
+            assert_eq!(control(&doc, 0, false).unwrap().values, [1.0, 2.0, 3.0]);
+            assert!(control(&doc, 0, true).is_err());
+        }
+    }
     #[test]
     fn movement_projects_units_snaps_and_preserves_positive_half_extents() {
         assert_eq!(

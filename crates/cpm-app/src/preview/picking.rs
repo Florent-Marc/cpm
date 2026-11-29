@@ -89,12 +89,23 @@ pub(super) fn pick(
     }
     pick_part(mesh, visible, view, rect, point).map(|i| mesh.parts[i].section)
 }
+#[cfg(test)]
 pub(super) fn pick_part(
     mesh: &ObjMesh,
     visible: &[bool],
     view: View,
     rect: Rect,
     point: Pos2,
+) -> Option<usize> {
+    pick_translated(mesh, visible, view, rect, point, &Default::default())
+}
+pub(super) fn pick_translated(
+    mesh: &ObjMesh,
+    visible: &[bool],
+    view: View,
+    rect: Rect,
+    point: Pos2,
+    translations: &std::collections::BTreeMap<usize, [f32; 3]>,
 ) -> Option<usize> {
     let mut closest = f32::NEG_INFINITY;
     let mut selected = None;
@@ -111,7 +122,14 @@ pub(super) fn pick_part(
             {
                 let projected: Vec<_> = vertices
                     .iter()
-                    .map(|v| project([v[0], v[1], v[2]], view, rect))
+                    .map(|v| {
+                        let delta = part
+                            .section
+                            .and_then(|s| translations.get(&s))
+                            .copied()
+                            .unwrap_or([0.0; 3]);
+                        project(std::array::from_fn(|i| v[i] + delta[i]), view, rect)
+                    })
                     .collect();
                 if let Some(weights) =
                     triangle(point, projected[0].0, projected[1].0, projected[2].0)
