@@ -267,7 +267,9 @@ pub(crate) fn assemble(request: &ObjRequest) -> Result<ObjMesh, String> {
                             first: b.first + offset,
                             count: b.count,
                             material: b.material.map(|i| i + material_offset),
-                            light_material: None,
+                            light_materials: Vec::new(),
+                            blink_ticks: Vec::new(),
+                            light_starts_on: true,
                             has_uv: b.has_uv,
                         })
                         .collect(),
@@ -347,9 +349,9 @@ pub(crate) fn assemble(request: &ObjRequest) -> Result<ObjMesh, String> {
     Ok(scene)
 }
 
-/// Adds the first configured texture state of each MultiLight part to the static preview.
+/// Adds configured MultiLight texture states and their blink timing to the preview.
 fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
-    let mut targets = BTreeMap::<String, Vec<usize>>::new();
+    let mut targets = BTreeMap::<String, Vec<(usize, usize, Vec<u64>, bool)>>::new();
     let mut warnings = Vec::new();
     if request
         .path
@@ -392,33 +394,77 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
             ));
             continue;
         };
-        let texture = request
+        let light_section = request
             .document
             .sections()
             .iter()
             .enumerate()
-            .find_map(|(light, child)| {
-                (child.parent == Some(section)
-                    && child.name.to_ascii_lowercase().starts_with("lightobject"))
-                .then(|| value(&request.document, Some(light), "Textures"))
-                .flatten()
+            .find(|(_, child)| {
+                child.parent == Some(section)
+                    && child.name.to_ascii_lowercase().starts_with("lightobject")
             })
-            .and_then(|value| {
-                value
-                    .split(|c: char| c.is_whitespace() || c == ',')
-                    .map(|name| name.trim_matches('"'))
-                    .find(|name| !name.is_empty())
-                    .map(str::to_owned)
-            });
-        let Some(texture) = texture else {
+            .map(|(index, _)| index);
+        let Some(light_section) = light_section else {
             warnings.push(format!("{} : texture d’état allumé absente", info.name));
             continue;
         };
-        if !targets.contains_key(&texture) && targets.len() >= 16 {
-            warnings.push("Lumières : aperçu limité à 16 textures d’état".into());
+        let Some(textures) = value(&request.document, Some(light_section), "Textures") else {
+            warnings.push(format!("{} : texture d’état allumé absente", info.name));
+            continue;
+        };
+        let textures = textures
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .map(|name| name.trim_matches('"'))
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if textures.is_empty() {
+            warnings.push(format!("{} : texture d’état allumé absente", info.name));
             continue;
         }
-        targets.entry(texture).or_default().push(part);
+        let mut starts_on = false;
+        let mut blink_ticks = Vec::new();
+        if let Some(raw_ticks) = value(&request.document, Some(light_section), "BlinkSequenceTicks") {
+            let parsed = raw_ticks
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|token| !token.is_empty())
+                .map(str::parse::<i64>)
+                .collect::<Result<Vec<_>, _>>();
+            match parsed {
+                Ok(ticks) => {
+                    starts_on = ticks.contains(&-1);
+                    blink_ticks = ticks
+                        .into_iter()
+                        .filter(|tick| *tick >= 0 && !(starts_on && *tick == 0))
+                        .map(|tick| tick as u64)
+                        .collect();
+                    blink_ticks.sort_unstable();
+                    blink_ticks.dedup();
+                    if blink_ticks.is_empty() {
+                        starts_on = true;
+                    }
+                }
+                Err(_) => {
+                    starts_on = true;
+                    warnings.push(format!(
+                        "{} : BlinkSequenceTicks invalide, texture affichée en continu",
+                        info.name
+                    ));
+                }
+            }
+        } else {
+            starts_on = true;
+        }
+        for (frame, texture) in textures.into_iter().enumerate() {
+            if !targets.contains_key(&texture) && targets.len() >= 16 {
+                warnings.push("Lumières : aperçu limité à 16 textures d’état".into());
+                continue;
+            }
+            targets
+                .entry(texture)
+                .or_default()
+                .push((part, frame, blink_ticks.clone(), starts_on));
+        }
     }
 
     for (variant, parts) in targets {
@@ -435,7 +481,7 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
                 continue;
             }
         };
-        for part_index in parts {
+        for (part_index, frame, blink_ticks, starts_on) in parts {
             let part_name = scene.parts[part_index].name.clone();
             let Some(source_part) = source
                 .parts
@@ -456,16 +502,6 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
             {
                 warnings.push(format!(
                     "Lumière {part_name} : géométrie incohérente avec la texture {variant}"
-                ));
-                continue;
-            }
-            if scene.parts[part_index]
-                .batches
-                .iter()
-                .any(|batch| batch.light_material.is_some())
-            {
-                warnings.push(format!(
-                    "Lumière {part_name} : plusieurs états statiques sur la même pièce, seul le premier est affiché"
                 ));
                 continue;
             }
@@ -543,7 +579,18 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
                     diffuse: material.diffuse,
                     texture: texture_index,
                 });
-                target_batch.light_material = Some(index);
+                if target_batch.light_materials.len() <= frame {
+                    target_batch.light_materials.resize(frame + 1, None);
+                }
+                if target_batch.light_materials[frame].is_some() {
+                    warnings.push(format!(
+                        "Lumière {part_name} : état de texture en conflit, premier conservé"
+                    ));
+                    continue;
+                }
+                target_batch.light_materials[frame] = Some(index);
+                target_batch.blink_ticks = blink_ticks.clone();
+                target_batch.light_starts_on = starts_on;
                 applied = true;
             }
             if !applied {

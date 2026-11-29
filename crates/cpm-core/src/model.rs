@@ -239,8 +239,12 @@ pub struct ObjBatch {
     pub first: usize,
     pub count: usize,
     pub material: Option<usize>,
-    /// Optional material override for the configured lit state.
-    pub light_material: Option<usize>,
+    /// Material overrides for successive textures in the configured light state.
+    pub light_materials: Vec<Option<usize>>,
+    /// Toggle times in ticks; the final value defines the repeating cycle.
+    pub blink_ticks: Vec<u64>,
+    /// Initial state before the first blink tick.
+    pub light_starts_on: bool,
     pub has_uv: bool,
 }
 #[derive(Clone)]
@@ -546,7 +550,9 @@ impl ObjMesh {
                     first: vertices.len(),
                     count: 3,
                     material: model.mesh.material_id,
-                    light_material: None,
+                    light_materials: Vec::new(),
+                    blink_ticks: Vec::new(),
+                    light_starts_on: true,
                     has_uv,
                 });
             }

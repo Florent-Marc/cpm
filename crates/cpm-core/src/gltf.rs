@@ -348,7 +348,9 @@ fn visit(
                     first,
                     count: output.vertices.len() - first,
                     material: primitive.material().index(),
-                    light_material: None,
+                    light_materials: Vec::new(),
+                    blink_ticks: Vec::new(),
+                    light_starts_on: true,
                     has_uv: uvs.is_some(),
                 });
             }

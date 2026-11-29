@@ -8,6 +8,7 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc, Arc, Condvar, Mutex, OnceLock,
 };
+use std::time::{Duration, Instant};
 
 pub struct Preview {
     detached: bool,
@@ -44,6 +45,8 @@ pub struct Preview {
     use_textures: bool,
     show_lights: bool,
     has_lights: bool,
+    has_animated_lights: bool,
+    light_clock: Instant,
     show_collisions: bool,
     collision_names: Vec<String>,
     yaw: f32,
@@ -92,6 +95,8 @@ impl Preview {
             use_textures: true,
             show_lights: true,
             has_lights: false,
+            has_animated_lights: false,
+            light_clock: Instant::now(),
             show_collisions: false,
             collision_names: Vec::new(),
             yaw: -0.6,
@@ -199,7 +204,13 @@ impl Preview {
                             .parts
                             .iter()
                             .flat_map(|part| &part.batches)
-                            .any(|batch| batch.light_material.is_some());
+                            .any(|batch| batch.light_materials.iter().any(Option::is_some));
+                        self.has_animated_lights = mesh
+                            .parts
+                            .iter()
+                            .flat_map(|part| &part.batches)
+                            .any(|batch| batch.blink_ticks.len() > 1);
+                        self.light_clock = Instant::now();
                         let gl = gl.ok_or("Le moteur OpenGL de l’aperçu n’est pas disponible")?;
                         let gpu = GpuMesh::new(gl.clone(), &mesh)?;
                         self.collision_source.clear();
@@ -295,6 +306,9 @@ impl Preview {
             ui.label(crate::i18n::text(&self.statistics));
         });
         ui.add_enabled_ui(self.interactive, |ui| self.gizmo.toolbar(ui));
+        if self.show_lights && self.has_animated_lights {
+            ctx.request_repaint_after(Duration::from_millis(50));
+        }
         ui.small("Clic : sélectionner · Glisser hors poignées : tourner · Molette : zoomer · Bouton droit : déplacer");
 
         egui::Panel::left("preview-options").default_size(260.0).min_size(200.0).max_size((ui.available_width()*0.48).max(200.0)).resizable(true).show(ui, |ui| {
@@ -473,6 +487,8 @@ impl Preview {
                 let visible: Vec<_> = self.parts.iter().map(|p| p.visible).collect();
                 let textures = self.use_textures;
                 let show_lights = self.show_lights;
+                let light_elapsed_ticks = (self.light_clock.elapsed().as_millis() * 20 / 1000)
+                    .min(u64::MAX as u128) as u64;
                 let collisions = false;
                 let selected = self.selected;
                 let selected_part = self.selected_part;
@@ -499,6 +515,7 @@ impl Preview {
                         DrawOptions {
                             use_textures: textures,
                             show_lights,
+                            light_elapsed_ticks,
                             show_collisions: collisions,
                             selected,
                             selected_part,
@@ -673,6 +690,7 @@ struct View {
 struct DrawOptions<'a> {
     use_textures: bool,
     show_lights: bool,
+    light_elapsed_ticks: u64,
     show_collisions: bool,
     selected: Option<usize>,
     selected_part: Option<usize>,
@@ -692,9 +710,48 @@ struct DrawBatch {
     color: [f32; 4],
     texture: Option<usize>,
     transparent: bool,
-    light_material: Option<DrawMaterial>,
+    light_materials: Vec<Option<DrawMaterial>>,
+    blink_ticks: Vec<u64>,
+    light_starts_on: bool,
     center: [f32; 3],
 }
+
+fn active_light_material(batch: &DrawBatch, elapsed_ticks: u64) -> Option<DrawMaterial> {
+    if batch.light_materials.is_empty() {
+        return None;
+    }
+    let Some(&cycle) = batch.blink_ticks.last() else {
+        return batch.light_materials[0];
+    };
+    if cycle == 0 {
+        return if batch.light_starts_on {
+            batch.light_materials[0]
+        } else {
+            None
+        };
+    }
+    let phase = elapsed_ticks % cycle;
+    let mut on = batch.light_starts_on;
+    let mut on_segments = if on { 1 } else { 0 };
+    for &tick in &batch.blink_ticks {
+        // The final tick closes the cycle; the next cycle begins in its initial state.
+        if tick >= cycle {
+            continue;
+        }
+        if tick <= phase {
+            on = !on;
+            if on {
+                on_segments += 1;
+            }
+        }
+    }
+    if !on {
+        return None;
+    }
+    let frame = on_segments.saturating_sub(1) % batch.light_materials.len();
+    batch.light_materials[frame]
+}
+
 struct UniformLocations {
     angles: Option<glow::UniformLocation>,
     scale: Option<glow::UniformLocation>,
@@ -815,7 +872,9 @@ impl GpuMesh {
                     color: [0.25, 1.0, 0.35, 1.0],
                     texture: None,
                     transparent: false,
-                    light_material: None,
+                    light_materials: Vec::new(),
+                    blink_ticks: Vec::new(),
+                    light_starts_on: true,
                     center: [0.0; 3],
                 });
                 first += wire.vertices.len();
@@ -891,18 +950,27 @@ impl GpuMesh {
                         color,
                         texture,
                         transparent,
-                        light_material: batch
-                            .light_material
-                            .and_then(|i| mesh.materials.get(i))
-                            .map(|material| DrawMaterial {
-                                color: material.diffuse,
-                                texture: material.texture.filter(|_| batch.has_uv),
-                                transparent: material.diffuse[3] < 0.999
-                                    || batch.has_uv
-                                        && material.texture.is_some_and(|i| {
-                                            mesh.textures.get(i).is_some_and(|t| t.has_alpha)
-                                        }),
-                            }),
+                        light_materials: batch
+                            .light_materials
+                            .iter()
+                            .map(|index| {
+                                index
+                                    .and_then(|i| mesh.materials.get(i))
+                                    .map(|material| DrawMaterial {
+                                        color: material.diffuse,
+                                        texture: material.texture.filter(|_| batch.has_uv),
+                                        transparent: material.diffuse[3] < 0.999
+                                            || batch.has_uv
+                                                && material.texture.is_some_and(|i| {
+                                                    mesh.textures
+                                                        .get(i)
+                                                        .is_some_and(|t| t.has_alpha)
+                                                }),
+                                    })
+                            })
+                            .collect(),
+                        blink_ticks: batch.blink_ticks.clone(),
+                        light_starts_on: batch.light_starts_on,
                         center,
                     });
                 }
@@ -921,6 +989,7 @@ impl GpuMesh {
         let DrawOptions {
             use_textures,
             show_lights,
+            light_elapsed_ticks,
             show_collisions,
             selected,
             selected_part,
@@ -952,7 +1021,7 @@ impl GpuMesh {
                     continue;
                 }
                 let material = if show_lights {
-                    batch.light_material
+                    active_light_material(batch, light_elapsed_ticks)
                 } else {
                     None
                 };
@@ -965,7 +1034,7 @@ impl GpuMesh {
                         gl,
                         batch,
                         use_textures,
-                        show_lights,
+                        material,
                         (selected.is_some() && batch.section == selected)
                             || selected_part == Some(batch.part),
                         batch
@@ -1000,7 +1069,7 @@ impl GpuMesh {
                     gl,
                     batch,
                     use_textures,
-                    show_lights,
+                    material,
                     (selected.is_some() && batch.section == selected)
                         || selected_part == Some(batch.part),
                     batch
@@ -1040,7 +1109,7 @@ impl GpuMesh {
         gl: &glow::Context,
         batch: &DrawBatch,
         use_textures: bool,
-        show_lights: bool,
+        material: Option<DrawMaterial>,
         selected: bool,
         translation: [f32; 3],
     ) {
@@ -1051,11 +1120,6 @@ impl GpuMesh {
                 translation[1],
                 translation[2],
             );
-            let material = if show_lights {
-                batch.light_material
-            } else {
-                None
-            };
             let color = material.map(|m| m.color).unwrap_or(batch.color);
             let texture = material
                 .map(|m| m.texture)
