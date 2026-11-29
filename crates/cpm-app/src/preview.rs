@@ -670,6 +670,16 @@ struct DrawBatch {
     transparent: bool,
     center: [f32; 3],
 }
+struct UniformLocations {
+    angles: Option<glow::UniformLocation>,
+    scale: Option<glow::UniformLocation>,
+    pan: Option<glow::UniformLocation>,
+    texture: Option<glow::UniformLocation>,
+    unlit: Option<glow::UniformLocation>,
+    translation: Option<glow::UniformLocation>,
+    textured: Option<glow::UniformLocation>,
+    color: Option<glow::UniformLocation>,
+}
 struct GpuMesh {
     gl: Arc<glow::Context>,
     program: glow::Program,
@@ -678,6 +688,7 @@ struct GpuMesh {
     batches: Vec<DrawBatch>,
     textures: Vec<glow::Texture>,
     collision_batches: Vec<DrawBatch>,
+    uniforms: UniformLocations,
 }
 impl GpuMesh {
     fn new(gl: Arc<glow::Context>, mesh: &ObjMesh) -> Result<Self, String> {
@@ -723,6 +734,16 @@ impl GpuMesh {
                 gl.delete_program(program);
                 return Err(format!("Création de l’aperçu : {error}"));
             }
+            let uniforms = UniformLocations {
+                angles: gl.get_uniform_location(program, "u_angles"),
+                scale: gl.get_uniform_location(program, "u_scale"),
+                pan: gl.get_uniform_location(program, "u_pan"),
+                texture: gl.get_uniform_location(program, "u_texture"),
+                unlit: gl.get_uniform_location(program, "u_unlit"),
+                translation: gl.get_uniform_location(program, "u_translation"),
+                textured: gl.get_uniform_location(program, "u_textured"),
+                color: gl.get_uniform_location(program, "u_color"),
+            };
             let vertex_array = match gl.create_vertex_array() {
                 Ok(value) => value,
                 Err(error) => {
@@ -746,6 +767,7 @@ impl GpuMesh {
                 batches: Vec::new(),
                 textures: Vec::new(),
                 collision_batches: Vec::new(),
+                uniforms,
             };
             let mut bytes: Vec<u8> = mesh
                 .vertices
@@ -875,25 +897,25 @@ impl GpuMesh {
             gl.disable(glow::BLEND);
             gl.use_program(Some(self.program));
             gl.uniform_2_f32(
-                gl.get_uniform_location(self.program, "u_angles").as_ref(),
+                self.uniforms.angles.as_ref(),
                 view.yaw,
                 view.pitch,
             );
             gl.uniform_2_f32(
-                gl.get_uniform_location(self.program, "u_scale").as_ref(),
+                self.uniforms.scale.as_ref(),
                 view.zoom / aspect.max(1.0),
                 view.zoom * aspect.min(1.0),
             );
             gl.uniform_2_f32(
-                gl.get_uniform_location(self.program, "u_pan").as_ref(),
+                self.uniforms.pan.as_ref(),
                 view.pan.x,
                 view.pan.y,
             );
             gl.uniform_1_i32(
-                gl.get_uniform_location(self.program, "u_texture").as_ref(),
+                self.uniforms.texture.as_ref(),
                 0,
             );
-            gl.uniform_1_i32(gl.get_uniform_location(self.program, "u_unlit").as_ref(), 0);
+            gl.uniform_1_i32(self.uniforms.unlit.as_ref(), 0);
             gl.active_texture(glow::TEXTURE0);
             gl.bind_vertex_array(Some(self.vertex_array));
             let mut transparent = Vec::new();
@@ -953,21 +975,20 @@ impl GpuMesh {
             }
             if show_collisions {
                 gl.uniform_3_f32(
-                    gl.get_uniform_location(self.program, "u_translation")
-                        .as_ref(),
+                    self.uniforms.translation.as_ref(),
                     0.0,
                     0.0,
                     0.0,
                 );
                 gl.disable(glow::DEPTH_TEST);
                 gl.disable(glow::BLEND);
-                gl.uniform_1_i32(gl.get_uniform_location(self.program, "u_unlit").as_ref(), 1);
+                gl.uniform_1_i32(self.uniforms.unlit.as_ref(), 1);
                 gl.uniform_1_i32(
-                    gl.get_uniform_location(self.program, "u_textured").as_ref(),
+                    self.uniforms.textured.as_ref(),
                     0,
                 );
                 gl.uniform_4_f32(
-                    gl.get_uniform_location(self.program, "u_color").as_ref(),
+                    self.uniforms.color.as_ref(),
                     0.25,
                     1.0,
                     0.35,
@@ -981,7 +1002,7 @@ impl GpuMesh {
                         [0.25, 1.0, 0.35]
                     };
                     gl.uniform_4_f32(
-                        gl.get_uniform_location(self.program, "u_color").as_ref(),
+                        self.uniforms.color.as_ref(),
                         c[0],
                         c[1],
                         c[2],
@@ -1007,8 +1028,7 @@ impl GpuMesh {
     ) {
         unsafe {
             gl.uniform_3_f32(
-                gl.get_uniform_location(self.program, "u_translation")
-                    .as_ref(),
+                self.uniforms.translation.as_ref(),
                 translation[0],
                 translation[1],
                 translation[2],
@@ -1019,11 +1039,11 @@ impl GpuMesh {
                 .map(|i| self.textures[i]);
             gl.bind_texture(glow::TEXTURE_2D, texture);
             gl.uniform_1_i32(
-                gl.get_uniform_location(self.program, "u_textured").as_ref(),
+                self.uniforms.textured.as_ref(),
                 i32::from(texture.is_some()),
             );
             gl.uniform_4_f32(
-                gl.get_uniform_location(self.program, "u_color").as_ref(),
+                self.uniforms.color.as_ref(),
                 if selected { 1.0 } else { batch.color[0] },
                 if selected { 0.65 } else { batch.color[1] },
                 if selected { 0.1 } else { batch.color[2] },
