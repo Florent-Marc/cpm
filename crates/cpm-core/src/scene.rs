@@ -550,3 +550,105 @@ fn build_collisions(
     }
     (collisions, warnings)
 }
+
+impl ObjMesh {
+    /// Adds an axis-aligned BOX covering the displayed part, in DynamX coordinates.
+    pub fn fitted_collision(&self, document: &Document, part: usize) -> Result<Document, String> {
+        let part = self.parts.get(part).ok_or("Pièce introuvable")?;
+        let scale = scale(document)?;
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        for batch in &part.batches {
+            let end = batch
+                .first
+                .checked_add(batch.count)
+                .ok_or("Géométrie invalide")?;
+            for vertex in self
+                .vertices
+                .get(batch.first..end)
+                .ok_or("Géométrie invalide")?
+            {
+                for axis in 0..3 {
+                    let value = vertex[axis] as f64 * self.radius + self.center[axis];
+                    if !value.is_finite() {
+                        return Err("Géométrie invalide".into());
+                    }
+                    min[axis] = min[axis].min(value);
+                    max[axis] = max[axis].max(value);
+                }
+            }
+        }
+        if min.iter().any(|n| !n.is_finite()) {
+            return Err("La pièce ne contient pas de triangles".into());
+        }
+        let center: [f64; 3] = std::array::from_fn(|i| (min[i] + max[i]) / (2.0 * scale[i]));
+        let half: [f64; 3] =
+            std::array::from_fn(|i| ((max[i] - min[i]) / (2.0 * scale[i].abs())).max(0.001));
+        let position = [center[0], -center[2], center[1]];
+        let size = [half[0], half[2], half[1]];
+        let suffix: String = part
+            .name
+            .chars()
+            .take(64)
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        let base = format!("Shape_{}", if suffix.is_empty() { "part" } else { &suffix });
+        let mut name = base.clone();
+        let mut counter = 2;
+        while document
+            .sections()
+            .iter()
+            .any(|s| s.name.eq_ignore_ascii_case(&name))
+        {
+            name = format!("{base}_{counter}");
+            counter += 1;
+        }
+        let triple = |v: [f64; 3]| v.map(|x| format!("{x:.6}")).join(" ");
+        let newline = if document.source().contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        let section = format!(
+            "\n{name}{{\n    Type: BOX\n    Position: {}\n    Scale: {}\n}}\n",
+            triple(position),
+            triple(size)
+        )
+        .replace('\n', newline);
+        Document::parse(&format!("{}{section}", document.source())).map_err(|e| e.to_string())
+    }
+}
+#[cfg(test)]
+mod fitted_tests {
+    use super::*;
+    #[test]
+    fn fitted_box_matches_geometry_with_negative_nonuniform_scale_and_unique_names() {
+        let mesh = ObjMesh::parse(b"o body\nv -2 -3 -4\nv 4 5 6\nv 0 0 0\nf 1 2 3\n").unwrap();
+        let original = Document::parse("ScaleModifier: -2 3 4\n").unwrap();
+        let document = mesh.fitted_collision(&original, 0).unwrap();
+        assert_eq!(original.sections().len(), 0);
+        let wires = mesh.preview_collisions(&document);
+        assert_eq!(wires.len(), 1);
+        for vertex in &mesh.vertices {
+            for axis in 0..3 {
+                let min = wires[0]
+                    .vertices
+                    .iter()
+                    .map(|v| v[axis])
+                    .fold(f32::INFINITY, f32::min);
+                let max = wires[0]
+                    .vertices
+                    .iter()
+                    .map(|v| v[axis])
+                    .fold(f32::NEG_INFINITY, f32::max);
+                assert!(vertex[axis] >= min - 0.00001 && vertex[axis] <= max + 0.00001);
+            }
+        }
+        let second = mesh.fitted_collision(&document, 0).unwrap();
+        assert_ne!(second.sections()[0].name, second.sections()[1].name);
+        assert!(mesh.fitted_collision(&original, 999).is_err());
+        assert!(mesh
+            .fitted_collision(&Document::parse("ScaleModifier: 0 1 1\n").unwrap(), 0)
+            .is_err());
+    }
+}

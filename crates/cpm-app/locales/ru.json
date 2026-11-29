@@ -653,5 +653,9 @@
   "Rechercher une pièce ou section…": "Поиск деталей или секций…",
   "Volant": "Руль",
   "Sièges": "Сиденья",
-  "Collisions": "Коллизии"
+  "Collisions": "Коллизии",
+  "Créer une collision sur la pièce": "Создать коллизию по детали",
+  "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Добавляет коробку по границам выбранной детали. Ctrl+Z — отмена.",
+  "Collision créée · Ctrl+Z pour annuler": "Коллизия создана · Ctrl+Z — отмена",
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Конфигурация изменена; обновите предпросмотр перед созданием коллизии"
 }

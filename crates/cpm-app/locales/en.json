@@ -653,5 +653,9 @@
   "Rechercher une pièce ou section…": "Search parts or sections…",
   "Volant": "Steering wheel",
   "Sièges": "Seats",
-  "Collisions": "Collisions"
+  "Collisions": "Collisions",
+  "Créer une collision sur la pièce": "Create collision from part",
+  "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Adds a box fitted to the selected part bounds. Ctrl+Z to undo.",
+  "Collision créée · Ctrl+Z pour annuler": "Collision created · Ctrl+Z to undo",
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration changed; refresh the preview before creating a collision"
 }

@@ -1601,6 +1601,35 @@ impl CpmApp {
                 self.preview_due.is_none() && self.preview_signature == self.scene_revision();
             let mut collision_applied = false;
             if preview.show(&ctx, self.gl.as_ref()) {
+                if let Some((expected, document)) =
+                    preview.take_replacement().filter(|_| preview.interactive)
+                {
+                    if let Some(index) = self
+                        .pack
+                        .as_ref()
+                        .and_then(|p| p.configs().iter().position(|p| *p == self.preview_config))
+                    {
+                        self.switch_config(index);
+                    }
+                    if let Some(editor) = self
+                        .editor
+                        .as_mut()
+                        .filter(|e| e.path == self.preview_config)
+                    {
+                        if editor.document.source() == expected {
+                            let section = document.sections().len().checked_sub(1);
+                            editor.replace_document(document);
+                            preview.sync_document(editor.document.clone());
+                            self.selected_section = section;
+                            self.pending_scroll = Some(section);
+                            preview.selected = section;
+                            collision_applied = fast_collision;
+                            self.status = "Collision créée · Ctrl+Z pour annuler".into();
+                        } else {
+                            self.error = Some("Configuration modifiée ; actualiser l’aperçu avant de créer la collision".into());
+                        }
+                    }
+                }
                 for edit in preview.take_edits() {
                     if self.report.is_some()
                         || self.export_dialog.is_some()

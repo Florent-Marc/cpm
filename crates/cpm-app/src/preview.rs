@@ -22,6 +22,7 @@ pub struct Preview {
     collision_wires: Vec<cpm_core::CollisionWire>,
     gizmo: gizmo::Gizmo,
     edits: Vec<GizmoEdit>,
+    replacement: Option<(String, cpm_core::Document)>,
     pub variant: usize,
     pub reload_requested: bool,
     variant_names: Vec<String>,
@@ -65,6 +66,7 @@ impl Preview {
             collision_wires: Vec::new(),
             gizmo: gizmo::Gizmo::default(),
             edits: Vec::new(),
+            replacement: None,
             variant: 0,
             reload_requested: false,
             variant_names,
@@ -89,6 +91,9 @@ impl Preview {
             zoom: 0.9,
             pan: egui::Vec2::ZERO,
         }
+    }
+    pub fn take_replacement(&mut self) -> Option<(String, cpm_core::Document)> {
+        self.replacement.take()
     }
     pub fn take_edits(&mut self) -> Vec<GizmoEdit> {
         std::mem::take(&mut self.edits)
@@ -319,6 +324,14 @@ impl Preview {
                         if ui.selectable_label(self.selected == Some(index), name).clicked() { self.selected_part = None; self.selected = Some(index); self.selection_changed = Some(Some(index)); if prefix == "shape" { self.show_collisions = true; } }
                     }); }); }
                 });
+            }
+            if ui.add_enabled(self.interactive && self.receiver.is_none() && !self.gizmo.active() && self.selected_part.is_some(), egui::Button::new(crate::i18n::text("Créer une collision sur la pièce"))).on_hover_text(crate::i18n::text("Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.")).clicked() {
+                if let (Some(geometry), Some(part)) = (&self.geometry, self.selected_part) {
+                    match geometry.fitted_collision(&self.document, part) {
+                        Ok(document) => self.replacement = Some((self.document.source().into(), document)),
+                        Err(error) => self.error = Some(error),
+                    }
+                }
             }
             if !self.warnings.is_empty(){
                 ui.collapsing(crate::i18n::text(format!("Avertissements ({})",self.warnings.len())),|ui|{
@@ -1059,7 +1072,11 @@ mod window_tests {
         frame(&mut preview, &ctx, vec![]);
         let shapes = frame(&mut preview, &ctx, vec![]);
         assert!(shapes.iter().all(|s| find(&s.shape, "Piece_41").is_none()));
-        let pos = shapes.iter().rev().find_map(|s| find(&s.shape, "Piece_42")).unwrap();
+        let pos = shapes
+            .iter()
+            .rev()
+            .find_map(|s| find(&s.shape, "Piece_42"))
+            .unwrap();
         frame(&mut preview, &ctx, vec![egui::Event::PointerMoved(pos)]);
         frame(&mut preview, &ctx, vec![pointer(pos, true)]);
         frame(&mut preview, &ctx, vec![pointer(pos, false)]);

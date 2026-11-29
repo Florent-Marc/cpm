@@ -653,5 +653,9 @@
   "Rechercher une pièce ou section…": "Rechercher une pièce ou section…",
   "Volant": "Volant",
   "Sièges": "Sièges",
-  "Collisions": "Collisions"
+  "Collisions": "Collisions",
+  "Créer une collision sur la pièce": "Créer une collision sur la pièce",
+  "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.",
+  "Collision créée · Ctrl+Z pour annuler": "Collision créée · Ctrl+Z pour annuler",
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration modifiée ; actualiser l’aperçu avant de créer la collision"
 }
