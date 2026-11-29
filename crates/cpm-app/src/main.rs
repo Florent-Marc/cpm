@@ -3,6 +3,7 @@
     windows_subsystem = "windows"
 )]
 
+mod audio;
 mod autosave;
 mod bulk;
 mod creation;
@@ -73,6 +74,7 @@ fn main() -> eframe::Result {
 struct CpmApp {
     language_prompt: Option<i18n::LanguagePicker>,
     autosave: Option<autosave::Autosave>,
+    audio: Option<audio::Audio>,
     gl: Option<std::sync::Arc<eframe::glow::Context>>,
     openmps: openmps::OpenMps,
     preview: Option<preview::Preview>,
@@ -190,6 +192,7 @@ impl CpmApp {
             return;
         }
         self.preview = None;
+        self.audio = None;
         self.model_browser = None;
         self.search = search::Search::default();
         if path.is_file()
@@ -984,6 +987,8 @@ impl CpmApp {
                     }
                 });
                 ui.menu_button(crate::i18n::text("Outils"),|ui|{
+                    if ui.add_enabled(self.pack.is_some(), egui::Button::new(i18n::text("Sons du pack"))).clicked() { self.audio = self.pack.clone().map(|p| audio::Audio::new(p, self.documents(), ctx.clone())); ui.close(); }
+
                     if ui.button(crate::i18n::text("Brouillons récupérables")).clicked() { if let Some(a) = &mut self.autosave { a.open = true; } ui.close(); }
                     if ui.add_enabled(self.pack.is_some(),egui::Button::new(crate::i18n::text("Édition groupée…"))).clicked(){self.bulk=Some(bulk::Bulk::default());ui.close();}
                     if ui.button(crate::i18n::text("OpenMPS…")).clicked(){self.openmps.begin(None);ui.close();}
@@ -1233,6 +1238,7 @@ impl CpmApp {
                     });
             });
         let mut requested_preview = None;
+        let mut requested_audio = false;
         egui::CentralPanel::default().show(ui, |ui| {
             if self.editor.is_none() {
                 ui.add_space(30.0);
@@ -1312,6 +1318,17 @@ impl CpmApp {
                         Err(e) => self.error = Some(e),
                     }
                 }
+                if self.pack.is_some()
+                    && path.file_name().is_some_and(|n| {
+                        n.to_string_lossy()
+                            .to_ascii_lowercase()
+                            .starts_with("sound")
+                    })
+                    && ui.button(i18n::text("Sons du pack")).clicked()
+                {
+                    // Construct after this panel releases the mutable editor borrow.
+                    requested_audio = true;
+                }
                 let request =
                     cpm_core::ObjRequest::resolve(self.pack.as_ref(), &path, &editor.document);
                 let hint = if self.gl.is_none() {
@@ -1368,6 +1385,41 @@ impl CpmApp {
                     });
             });
         });
+        if requested_audio {
+            self.audio = self
+                .pack
+                .clone()
+                .map(|p| audio::Audio::new(p, self.documents(), ctx.clone()));
+        }
+        if let Some(mut audio) = self.audio.take() {
+            let (keep, action) = audio.show(&ctx);
+            if keep {
+                match action {
+                    Some(audio::Action::Refresh) => {
+                        self.audio = self
+                            .pack
+                            .clone()
+                            .map(|p| audio::Audio::new(p, self.documents(), ctx.clone()))
+                    }
+                    Some(audio::Action::Locate(path, section)) if !self.modal() => {
+                        if let Some(index) = self
+                            .pack
+                            .as_ref()
+                            .and_then(|p| p.configs().iter().position(|p| *p == path))
+                        {
+                            self.switch_config(index);
+                            self.selected_section = section;
+                            self.pending_scroll = Some(section);
+                            if let Some(editor) = &mut self.editor {
+                                editor.focus_key = Some("Sound".into());
+                            }
+                        }
+                        self.audio = Some(audio);
+                    }
+                    _ => self.audio = Some(audio),
+                }
+            }
+        }
         if let Some((request, path)) = requested_preview {
             self.preview_config = path;
             self.preview_source = self.open_path.clone();

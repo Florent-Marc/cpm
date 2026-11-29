@@ -666,5 +666,22 @@
   "Configuration modifiée ; rouvrir la courbe moteur": "Configuration modifiée ; rouvrir la courbe moteur",
   "RPMPower invalide : {}": "RPMPower invalide : {}",
   "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "Les RPM doivent être croissants et RPMPower compris entre 0 et 1",
-  "Le dernier point doit atteindre MaxRPM": "Le dernier point doit atteindre MaxRPM"
+  "Le dernier point doit atteindre MaxRPM": "Le dernier point doit atteindre MaxRPM",
+  "Sons du pack": "Sons du pack",
+  "Écoute des fichiers du pack · Les sons DynamX doivent être au format .ogg.": "Écoute des fichiers du pack · Les sons DynamX doivent être au format .ogg.",
+  "Rechercher un son…": "Rechercher un son…",
+  "Actualiser": "Actualiser",
+  "Boucle au prochain lancement": "Boucle au prochain lancement",
+  "Volume": "Volume",
+  "Hauteur / vitesse": "Hauteur / vitesse",
+  "Reprendre": "Reprendre",
+  "Pause": "Pause",
+  "Arrêter": "Arrêter",
+  "Écouter": "Écouter",
+  "Configuration": "Configuration",
+  "Aucun son dans ce pack": "Aucun son dans ce pack",
+  "Décodage audio : {e}": "Décodage audio : {e}",
+  "Sortie audio : {e}": "Sortie audio : {e}",
+  "Son absent du pack : {value}": "Son absent du pack : {value}",
+  "DynamX nécessite un son .ogg": "DynamX nécessite un son .ogg"
 }

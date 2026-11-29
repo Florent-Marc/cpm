@@ -666,5 +666,22 @@
   "Configuration modifiée ; rouvrir la courbe moteur": "Конфигурация изменена; откройте кривую двигателя заново",
   "RPMPower invalide : {}": "Недопустимое значение RPMPower: {}",
   "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "RPM должны возрастать, RPMPower должен быть от 0 до 1",
-  "Le dernier point doit atteindre MaxRPM": "Последняя точка должна достигать MaxRPM"
+  "Le dernier point doit atteindre MaxRPM": "Последняя точка должна достигать MaxRPM",
+  "Sons du pack": "Звуки пака",
+  "Écoute des fichiers du pack · Les sons DynamX doivent être au format .ogg.": "Прослушивание файлов пака · Звуки DynamX должны иметь формат .ogg.",
+  "Rechercher un son…": "Поиск звуков…",
+  "Actualiser": "Обновить",
+  "Boucle au prochain lancement": "Повтор при следующем воспроизведении",
+  "Volume": "Громкость",
+  "Hauteur / vitesse": "Высота / скорость",
+  "Reprendre": "Продолжить",
+  "Pause": "Пауза",
+  "Arrêter": "Остановить",
+  "Écouter": "Слушать",
+  "Configuration": "Конфигурация",
+  "Aucun son dans ce pack": "В этом паке нет звуков",
+  "Décodage audio : {e}": "Декодирование аудио: {e}",
+  "Sortie audio : {e}": "Аудиовыход: {e}",
+  "Son absent du pack : {value}": "В паке отсутствует звук: {value}",
+  "DynamX nécessite un son .ogg": "DynamX требует звук .ogg"
 }

@@ -134,6 +134,19 @@ impl Pack {
                         }
                     }
                 }
+                if p.key == "Sound" && !p.value.trim().is_empty() {
+                    error = self.resolve_sound(path, &p.value).err();
+                    if let Some((namespace, _)) = p.value.trim().split_once(':') {
+                        if namespace != "dynamxmod"
+                            && !self
+                                .audio_resources()
+                                .iter()
+                                .any(|r| r.starts_with(PathBuf::from("assets").join(namespace)))
+                        {
+                            severity = Severity::Warning;
+                        }
+                    }
+                }
                 if p.key == "Model" && !p.value.trim().is_empty() {
                     error = self.resolve_asset(path, &p.value).err();
                 }

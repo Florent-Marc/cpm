@@ -320,6 +320,56 @@ impl Pack {
             .cloned()
             .collect()
     }
+    pub fn audio_resources(&self) -> Vec<PathBuf> {
+        self.resources
+            .keys()
+            .chain(self.imported.keys())
+            .filter(|p| {
+                p.extension().is_some_and(|e| {
+                    ["ogg", "wav", "mp3", "flac"]
+                        .iter()
+                        .any(|ext| e.eq_ignore_ascii_case(ext))
+                })
+            })
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect()
+    }
+    /// DynamX Sound references default to assets/dynamxmod/sounds/<name>.ogg.
+    pub fn resolve_sound(&self, config: &Path, value: &str) -> Result<PathBuf, String> {
+        let normalized = value.trim().trim_matches('"').replace('\\', "/");
+        let (namespace, relative) = normalized
+            .split_once(':')
+            .unwrap_or(("dynamxmod", &normalized));
+        let namespace = safe_archive_path(namespace)?;
+        if namespace.components().count() != 1 {
+            return Err("Espace de noms invalide".into());
+        }
+        let mut relative = safe_archive_path(relative)?;
+        if relative.extension().is_none() {
+            relative.set_extension("ogg");
+        }
+        if !relative
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("ogg"))
+        {
+            return Err("DynamX nécessite un son .ogg".into());
+        }
+        let candidates = [
+            PathBuf::from("assets")
+                .join(namespace)
+                .join("sounds")
+                .join(&relative),
+            relative.clone(),
+            PathBuf::from("sounds").join(&relative),
+            config.parent().unwrap_or(Path::new("")).join(&relative),
+        ];
+        candidates
+            .into_iter()
+            .find(|p| self.contains_resource(p))
+            .ok_or_else(|| format!("Son absent du pack : {value}"))
+    }
     pub fn contains_resource(&self, path: &Path) -> bool {
         self.resources.contains_key(path) || self.imported.contains_key(path)
     }

@@ -666,5 +666,22 @@
   "Configuration modifiée ; rouvrir la courbe moteur": "Configuration changed; reopen the engine curve",
   "RPMPower invalide : {}": "Invalid RPMPower: {}",
   "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "RPM must increase and RPMPower must be between 0 and 1",
-  "Le dernier point doit atteindre MaxRPM": "The last point must reach MaxRPM"
+  "Le dernier point doit atteindre MaxRPM": "The last point must reach MaxRPM",
+  "Sons du pack": "Pack sounds",
+  "Écoute des fichiers du pack · Les sons DynamX doivent être au format .ogg.": "Preview pack audio · DynamX sounds must use .ogg format.",
+  "Rechercher un son…": "Search sounds…",
+  "Actualiser": "Refresh",
+  "Boucle au prochain lancement": "Loop on next playback",
+  "Volume": "Volume",
+  "Hauteur / vitesse": "Pitch / speed",
+  "Reprendre": "Resume",
+  "Pause": "Pause",
+  "Arrêter": "Stop",
+  "Écouter": "Play",
+  "Configuration": "Configuration",
+  "Aucun son dans ce pack": "No sounds in this pack",
+  "Décodage audio : {e}": "Audio decoding: {e}",
+  "Sortie audio : {e}": "Audio output: {e}",
+  "Son absent du pack : {value}": "Sound missing from pack: {value}",
+  "DynamX nécessite un son .ogg": "DynamX requires an .ogg sound"
 }
