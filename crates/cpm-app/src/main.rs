@@ -8,6 +8,7 @@ mod audio_simulator;
 mod autosave;
 mod bulk;
 mod creation;
+mod dashboard;
 mod editor;
 mod engine_curve;
 mod export_dialog;
@@ -88,6 +89,7 @@ struct CpmApp {
     report: Option<report::Report>,
     bulk: Option<bulk::Bulk>,
     model_browser: Option<model_browser::Browser>,
+    dashboard: Option<dashboard::Dashboard>,
     creation: Option<creation::Creation>,
     manager: Option<creation::Manager>,
     draft_pack: Option<tempfile::TempDir>,
@@ -117,6 +119,17 @@ struct CpmApp {
 }
 
 impl CpmApp {
+    fn start_dashboard(&mut self, ctx: &egui::Context) {
+        self.dashboard = self.pack.clone().map(|pack| {
+            dashboard::Dashboard::new(
+                pack,
+                self.documents(),
+                self.catalog.clone(),
+                self.scene_revision(),
+                ctx.clone(),
+            )
+        });
+    }
     fn start_engine_sound(&mut self, ctx: &egui::Context) {
         let preferred = self.editor.as_ref().and_then(|editor| {
             if editor
@@ -926,6 +939,7 @@ impl CpmApp {
         if !self.modal()
             && !self.search.open
             && self.model_browser.is_none()
+            && self.dashboard.is_none()
             && self.engine_sound.is_none()
             && self.audio.is_none()
         {
@@ -1039,6 +1053,7 @@ impl CpmApp {
                     }
                 });
                 ui.menu_button(crate::i18n::text("Outils"),|ui|{
+                    if ui.add_enabled(self.pack.is_some(),egui::Button::new(i18n::text("Tableau de bord du pack"))).clicked(){self.start_dashboard(&ctx);ui.close();}
 
                     if ui.add_enabled(self.pack.is_some(),egui::Button::new(i18n::text("Simulation sonore moteur"))).clicked(){self.start_engine_sound(&ctx);ui.close();}
 
@@ -1294,6 +1309,7 @@ impl CpmApp {
             });
         let mut requested_preview = None;
         let mut requested_audio = false;
+        let mut requested_dashboard = false;
         egui::CentralPanel::default().show(ui, |ui| {
             if self.editor.is_none() {
                 ui.add_space(30.0);
@@ -1355,6 +1371,12 @@ impl CpmApp {
                 } else {
                     editor.path.clone()
                 };
+                if editor.is_pack_info
+                    && self.pack.is_some()
+                    && ui.button(i18n::text("Tableau de bord du pack")).clicked()
+                {
+                    requested_dashboard = true;
+                }
                 ui.heading(config_name(&path))
                     .on_hover_text(crate::i18n::text(path.display().to_string()));
                 if (path.file_name().is_some_and(|n| {
@@ -1440,6 +1462,73 @@ impl CpmApp {
                     });
             });
         });
+        if requested_dashboard {
+            self.start_dashboard(&ctx);
+        }
+        if self
+            .dashboard
+            .as_ref()
+            .is_some_and(|d| !d.matches(self.pack.as_ref()))
+        {
+            self.dashboard = None;
+        }
+        if !self.modal() {
+            if let Some(mut dashboard) = self.dashboard.take() {
+                let (keep, action) = dashboard.show(&ctx, self.scene_revision());
+                if keep {
+                    match action {
+                        Some(dashboard::Action::Refresh) => self.start_dashboard(&ctx),
+                        Some(dashboard::Action::Config(path)) => {
+                            if let Some(index) = self
+                                .pack
+                                .as_ref()
+                                .and_then(|p| p.configs().iter().position(|p| *p == path))
+                            {
+                                self.switch_config(index);
+                            }
+                            self.dashboard = Some(dashboard);
+                        }
+                        Some(dashboard::Action::Issue(issue)) => {
+                            if let Some(index) = self
+                                .pack
+                                .as_ref()
+                                .and_then(|p| p.configs().iter().position(|p| *p == issue.path))
+                            {
+                                self.switch_config(index);
+                                self.selected_section = issue.section;
+                                self.pending_scroll = Some(issue.section);
+                                if let Some(editor) = &mut self.editor {
+                                    editor.focus_key = Some(issue.parameter);
+                                }
+                            }
+                            // Close the dashboard to make the target field immediately accessible.
+                        }
+                        Some(dashboard::Action::Model(path)) => {
+                            let request = cpm_core::Document::parse(&format!(
+                                "Model: {}\n",
+                                path.to_string_lossy().replace('\\', "/")
+                            ))
+                            .map_err(|e| e.to_string())
+                            .and_then(|doc| {
+                                cpm_core::ObjRequest::resolve(
+                                    self.pack.as_ref(),
+                                    std::path::Path::new("raw_model.dynx"),
+                                    &doc,
+                                )
+                            });
+                            match request {
+                                Ok(request) => {
+                                    requested_preview = Some((request, std::path::PathBuf::new()))
+                                }
+                                Err(e) => self.error = Some(e),
+                            }
+                            self.dashboard = Some(dashboard);
+                        }
+                        None => self.dashboard = Some(dashboard),
+                    }
+                }
+            }
+        }
         if requested_audio {
             self.audio = self
                 .pack

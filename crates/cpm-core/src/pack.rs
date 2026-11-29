@@ -634,6 +634,58 @@ fn same_configuration_path(left: &Path, right: &Path) -> bool {
         .eq_ignore_ascii_case(&right.to_string_lossy().replace('\\', "/"))
 }
 
+impl Pack {
+    /// Uncompressed sizes from the directory/archive index, including staged edits.
+    pub fn resource_inventory(&self) -> Result<BTreeMap<PathBuf, u64>, String> {
+        let mut sizes = BTreeMap::new();
+        if self.source.is_dir() {
+            for path in self.resources.keys().filter(|p| !self.removed.contains(*p)) {
+                let full = fs::canonicalize(self.source.join(path)).map_err(|e| e.to_string())?;
+                if !full.starts_with(&self.source) {
+                    return Err("La ressource sort du dossier du pack".into());
+                }
+                sizes.insert(
+                    path.clone(),
+                    fs::metadata(full).map_err(|e| e.to_string())?.len(),
+                );
+            }
+        } else if self.rar {
+            for entry in unrar::Archive::new(&self.source)
+                .open_for_listing()
+                .map_err(|e| e.to_string())?
+            {
+                let entry = entry.map_err(|e| e.to_string())?;
+                let path = safe_archive_path(&entry.filename.to_string_lossy())?;
+                if entry.is_file() && !self.removed.contains(&path) {
+                    sizes.insert(path, entry.unpacked_size);
+                }
+            }
+        } else {
+            let mut zip =
+                zip::ZipArchive::new(File::open(&self.source).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+            for (path, index) in self
+                .resources
+                .iter()
+                .filter(|(p, _)| !self.removed.contains(*p))
+            {
+                let entry = zip.by_index_raw(*index).map_err(|e| e.to_string())?;
+                if safe_archive_path(&entry.name().map_err(|e| e.to_string())?)? != *path {
+                    return Err("L'archive a changé : rouvrir le pack".into());
+                }
+                sizes.insert(path.clone(), entry.size());
+            }
+        }
+        for (path, bytes) in &self.imported {
+            sizes.insert(path.clone(), bytes.len() as u64);
+        }
+        for (path, document) in &self.added {
+            sizes.insert(path.clone(), document.source().len() as u64);
+        }
+        Ok(sizes)
+    }
+}
+
 #[cfg(test)]
 mod path_tests {
     #[test]

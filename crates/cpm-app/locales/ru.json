@@ -706,5 +706,21 @@
   "Jouer le démarrage": "Звук запуска",
   "Aucune plage sonore à ce régime": "Нет звукового диапазона для этих RPM",
   "Simulation sonore interrompue": "Симуляция звука прервана",
-  "PitchRange invalide pour l’écoute": "Недопустимый PitchRange для воспроизведения"
+  "PitchRange invalide pour l’écoute": "Недопустимый PitchRange для воспроизведения",
+  "Tableau de bord du pack": "Обзор пака",
+  "Le pack a changé ; actualiser ce bilan.": "Пак изменён; обновите обзор.",
+  "Analyse du pack en arrière-plan…": "Анализ пака в фоне…",
+  "{} configurations · {} ressources · {:.2} Mio": "{} конфигураций · {} ресурсов · {:.2} МиБ",
+  "Erreurs et avertissements": "Ошибки и предупреждения",
+  "Modèles les plus lourds": "Самые тяжёлые модели",
+  "Sans référence détectée": "Ссылки не обнаружены",
+  "Filtrer ce bilan…": "Фильтр обзора…",
+  "Aucune erreur détectée par ce contrôle": "Эта проверка не выявила ошибок",
+  "Tri par taille non compressée · triangles estimés pour les OBJ, sans chargement des textures.": "По размеру без сжатия · оценка треугольников OBJ без загрузки текстур.",
+  "{triangles} triangles estimés": "Примерно {triangles} треугольников",
+  "À vérifier : des addons ou références dynamiques peuvent utiliser ces fichiers. Aucune suppression automatique.": "Проверьте файлы: они могут использоваться аддонами или динамическими ссылками. Автоматического удаления нет.",
+  "Aucune ressource sans référence détectée": "Ресурсов без ссылок не обнаружено",
+  "Analyse des dépendances limitée à 128 Mio au total et 32 Mio par fichier": "Анализ зависимостей ограничен 128 МиБ всего и 32 МиБ на файл",
+  "Analyse annulée": "Анализ отменён",
+  "Analyse interrompue": "Анализ прерван"
 }

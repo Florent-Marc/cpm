@@ -56,3 +56,6 @@ pub use recovery::recover_pack_archive;
 
 mod engine_sound;
 pub use engine_sound::{EngineSoundTrack, SoundMix};
+
+mod overview;
+pub use overview::{ModelWeight, PackOverview};

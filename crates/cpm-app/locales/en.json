@@ -706,5 +706,21 @@
   "Jouer le démarrage": "Play startup sound",
   "Aucune plage sonore à ce régime": "No sound range at this RPM",
   "Simulation sonore interrompue": "Sound simulation interrupted",
-  "PitchRange invalide pour l’écoute": "Invalid PitchRange for playback"
+  "PitchRange invalide pour l’écoute": "Invalid PitchRange for playback",
+  "Tableau de bord du pack": "Pack dashboard",
+  "Le pack a changé ; actualiser ce bilan.": "The pack changed; refresh this overview.",
+  "Analyse du pack en arrière-plan…": "Analyzing pack in background…",
+  "{} configurations · {} ressources · {:.2} Mio": "{} configurations · {} resources · {:.2} MiB",
+  "Erreurs et avertissements": "Errors and warnings",
+  "Modèles les plus lourds": "Largest models",
+  "Sans référence détectée": "No reference detected",
+  "Filtrer ce bilan…": "Filter this overview…",
+  "Aucune erreur détectée par ce contrôle": "No errors detected by this check",
+  "Tri par taille non compressée · triangles estimés pour les OBJ, sans chargement des textures.": "Sorted by uncompressed size · estimated OBJ triangles, without loading textures.",
+  "{triangles} triangles estimés": "{triangles} estimated triangles",
+  "À vérifier : des addons ou références dynamiques peuvent utiliser ces fichiers. Aucune suppression automatique.": "Review these files: addons or dynamic references may use them. Nothing is deleted automatically.",
+  "Aucune ressource sans référence détectée": "No unreferenced resources detected",
+  "Analyse des dépendances limitée à 128 Mio au total et 32 Mio par fichier": "Dependency analysis limited to 128 MiB total and 32 MiB per file",
+  "Analyse annulée": "Analysis canceled",
+  "Analyse interrompue": "Analysis interrupted"
 }

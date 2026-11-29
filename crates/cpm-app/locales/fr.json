@@ -706,5 +706,21 @@
   "Jouer le démarrage": "Jouer le démarrage",
   "Aucune plage sonore à ce régime": "Aucune plage sonore à ce régime",
   "Simulation sonore interrompue": "Simulation sonore interrompue",
-  "PitchRange invalide pour l’écoute": "PitchRange invalide pour l’écoute"
+  "PitchRange invalide pour l’écoute": "PitchRange invalide pour l’écoute",
+  "Tableau de bord du pack": "Tableau de bord du pack",
+  "Le pack a changé ; actualiser ce bilan.": "Le pack a changé ; actualiser ce bilan.",
+  "Analyse du pack en arrière-plan…": "Analyse du pack en arrière-plan…",
+  "{} configurations · {} ressources · {:.2} Mio": "{} configurations · {} ressources · {:.2} Mio",
+  "Erreurs et avertissements": "Erreurs et avertissements",
+  "Modèles les plus lourds": "Modèles les plus lourds",
+  "Sans référence détectée": "Sans référence détectée",
+  "Filtrer ce bilan…": "Filtrer ce bilan…",
+  "Aucune erreur détectée par ce contrôle": "Aucune erreur détectée par ce contrôle",
+  "Tri par taille non compressée · triangles estimés pour les OBJ, sans chargement des textures.": "Tri par taille non compressée · triangles estimés pour les OBJ, sans chargement des textures.",
+  "{triangles} triangles estimés": "{triangles} triangles estimés",
+  "À vérifier : des addons ou références dynamiques peuvent utiliser ces fichiers. Aucune suppression automatique.": "À vérifier : des addons ou références dynamiques peuvent utiliser ces fichiers. Aucune suppression automatique.",
+  "Aucune ressource sans référence détectée": "Aucune ressource sans référence détectée",
+  "Analyse des dépendances limitée à 128 Mio au total et 32 Mio par fichier": "Analyse des dépendances limitée à 128 Mio au total et 32 Mio par fichier",
+  "Analyse annulée": "Analyse annulée",
+  "Analyse interrompue": "Analyse interrompue"
 }
