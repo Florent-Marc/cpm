@@ -98,10 +98,38 @@ Choisir une pièce dans l’arbre ou par clic sur le modèle, puis **Créer une 
 
 Dans une configuration moteur, **Courbe moteur** ouvre les points RPMPower sur un graphique RPM/ratio. Déplacer les points ou saisir les valeurs numériques, puis **Appliquer**. Les RPM doivent croître, le ratio doit rester entre 0 et 1, et le dernier point doit atteindre MaxRPM. Les autres paramètres et commentaires restent conservés. Ctrl+Z annule l’application.
 
-**Afficher les rapports de boîte** ajoute les Gear_N sous le graphique, triés par numéro. Leurs barres utilisent le même axe RPM et leurs valeurs RPMRange. Cliquer sur une barre met cette plage en évidence sur la courbe ; la plage SpeedRange en km/h est indiquée au survol et dans le récapitulatif du rapport sélectionné. La marche arrière garde ses vitesses négatives. Les rapports incomplets sont signalés et restent éditables dans les propriétés ; le graphique ne simule pas le changement automatique de vitesse et ne modifie pas les Gear_N.
+**Afficher les rapports de boîte** ajoute les Gear_N sous le graphique, triés par numéro. Leurs barres utilisent le même axe RPM et leurs valeurs RPMRange. Cliquer sur une barre met cette plage en évidence sur la courbe ; la plage SpeedRange en km/h est indiquée au survol et dans le récapitulatif du rapport sélectionné. La marche arrière garde ses vitesses négatives. Les rapports incomplets sont signalés et restent éditables dans les propriétés ; le graphique ne simule pas le changement automatique de vitesse. Les extrémités des barres se déplacent à la souris. Les champs RPMRange et SpeedRange du rapport sélectionné permettent une saisie numérique ; les valeurs doivent être entières, les RPM non négatifs et croissants, et les vitesses de marche arrière peuvent être négatives. Un champ absent peut être renseigné dans cette fenêtre. **Appliquer** enregistre les modifications des rapports et de la courbe ensemble en mémoire, avec une seule annulation Ctrl+Z.
 
 ## Écoute des sons
 
 **Outils → Sons du pack** (également disponible dans les configurations de sons) liste les références Sound et les fichiers audio du pack. **Écouter**, **Pause**, **Reprendre** et **Arrêter** contrôlent la lecture. Volume et hauteur/vitesse sont des réglages d’écoute ; la boucle s’applique au prochain lancement. Fermer la fenêtre arrête le son.
 
 Les références absentes apparaissent en rouge ; **Configuration** rejoint leur section. **Actualiser** relit les documents en mémoire après une correction. Le lecteur peut écouter OGG/Vorbis, WAV, MP3 et FLAC, mais les sons DynamX doivent rester en .ogg. Les fichiers sont lus depuis le dossier ou l’archive du pack (limite de 64 Mio par son), sans extraction permanente. Il s’agit d’une écoute de fichiers, sans mélange automatique des plages RPM du moteur.
+
+
+## Placement 3D des pièces et sièges
+
+Sélectionner une roue ou un volant dans l’arbre ou sur sa géométrie, ou un siège dans l’arbre ou sur son repère circulaire. Passer en **Déplacer** et glisser une poignée X/Y/Z. La section doit posséder une Position explicite et valide ; un volant positionné automatiquement doit d’abord recevoir une Position dans ses propriétés.
+
+Les roues et volants se déplacent par translation sur le rendu déjà chargé ; les sièges déplacent leur repère. La position est prévisualisée pendant le geste, puis écrite en mémoire au relâchement. Les matériaux ne sont pas relus pour ce déplacement. Échap annule le geste, Ctrl+Z annule une modification appliquée. La sélection 3D et la création de collision tiennent compte des nouvelles positions. Le rendu ne simule ni le personnage assis ni la suspension ou le braquage.
+
+## Simulation sonore moteur
+
+**Outils → Simulation sonore moteur** ouvre un outil distinct du lecteur de fichiers. Choisir la configuration de sons, **Intérieur** ou **Extérieur**, puis **Écouter**. Le curseur RPM permet de parcourir les plages et d’entendre les changements de hauteur. **Jouer le démarrage** déclenche séparément le son Starting. Le volume ne modifie pas les fichiers du pack. Fermer la fenêtre arrête la simulation ; ouvrir le lecteur de fichiers arrête aussi la simulation.
+
+La simulation utilise les documents en mémoire au moment de l’ouverture. **Actualiser** reprend les dernières corrections. Le bouton **Configuration** rejoint la section d’un son. Les références .ogg absentes, RPMRange ou PitchRange invalides sont signalées. Le modèle lit les blocs Engine/Interior/Exterior, utilise RPMRange ou le nom numérique `min-max`, et prend `0.5 2.0` comme PitchRange par défaut.
+
+Les PitchRange sont interpolés sur chaque plage RPM et les plages qui se chevauchent sont mélangées avec une transition normalisée. Quatre boucles au plus jouent simultanément ; un Pitch nul est silencieux. C’est une approximation pour régler un pack, sans acoustique Minecraft, chargement des mods, simulation de boîte, ni événements d’addon ou plages PowerRange. Les données audio sont lues sur un thread séparé, avec une limite de 32 Mio par fichier et un cache de 128 Mio ; les boucles utilisent un décodeur avec retour au début sans mémoriser tout le son décodé.
+
+## Tableau de bord du pack
+
+**Outils → Tableau de bord du pack** est aussi accessible depuis pack_info. Il présente quatre vues filtrables :
+
+- Configurations regroupées par préfixe, avec navigation vers le fichier.
+- Erreurs et avertissements du catalogue et des références, cliquables pour retrouver le paramètre ; le bilan se ferme alors pour laisser accès au champ.
+- Modèles triés par taille de fichier non compressée, avec estimation du nombre de triangles des OBJ, lien vers les configurations qui les utilisent et aperçu du modèle seul.
+- Ressources sans référence détectée, à vérifier manuellement.
+
+Le bilan inclut les configurations en mémoire, les ajouts, suppressions et ressources importées. **Actualiser** relance l’analyse ; une indication apparaît lorsque son instantané diffère du contenu courant. Les tailles sont celles des fichiers, sans estimation de la mémoire GPU. Le comptage des triangles ne charge ni les textures ni le modèle en 3D et reste une estimation, notamment pour les modèles invalides. Les triangles glTF ne sont pas comptés.
+
+Le repérage des dépendances suit les références des configurations, les MTL et textures des OBJ, ainsi que les chemins reconnus dans les JSON et glTF. Cette analyse est conservatrice, limitée à 32 Mio par fichier et 128 Mio au total, et signale les limites atteintes. Une ressource peut être utilisée dynamiquement ou par un addon : la liste ne prouve pas qu’un fichier est inutile et ne supprime aucun fichier.

@@ -69,6 +69,8 @@ pub struct Curve {
     gears: Vec<Gear>,
     show_gears: bool,
     selected_gear: Option<usize>,
+    #[cfg(test)]
+    gear_handles: std::collections::BTreeMap<(usize, usize), egui::Rect>,
     selected: usize,
     max_rpm: f64,
     max_power: f64,
@@ -131,6 +133,8 @@ impl Curve {
             gears,
             show_gears: true,
             selected_gear: None,
+            #[cfg(test)]
+            gear_handles: Default::default(),
             selected: 0,
             max_rpm,
             max_power,
@@ -184,11 +188,14 @@ impl Curve {
             let speed = gear
                 .speed
                 .ok_or_else(|| format!("SpeedRange invalide : {}", gear.name))?;
-            if rpm.iter().chain(speed.iter()).any(|v| !v.is_finite())
+            if rpm.iter().any(|v| !v.is_finite() || v.fract() != 0.0)
                 || rpm[0] < 0.0
                 || rpm[1] <= rpm[0]
             {
                 return Err(format!("RPMRange invalide : {}", gear.name));
+            }
+            if speed.iter().any(|v| !v.is_finite() || v.fract() != 0.0) {
+                return Err(format!("SpeedRange invalide : {}", gear.name));
             }
             for (key, values) in [("RPMRange", rpm), ("SpeedRange", speed)] {
                 let text = format!("{} {}", values[0], values[1]);
@@ -207,6 +214,8 @@ impl Curve {
         Ok(doc)
     }
     pub fn show(&mut self, ctx: &egui::Context) -> (bool, Option<Document>) {
+        #[cfg(test)]
+        self.gear_handles.clear();
         let mut open = true;
         let mut applied = None;
         let mut cancel = false;
@@ -349,6 +358,8 @@ impl Curve {
                                     painter.circle_filled(a,3.0,color); painter.circle_filled(b,3.0,color);
                                     for (end, point) in [a,b].iter().enumerate() {
                                         let handle = ui.interact(egui::Rect::from_center_size(*point,egui::vec2(14.0,22.0)),ui.scope_id().with(("gear-end",index,end)),egui::Sense::drag());
+                                        #[cfg(test)]
+                                        self.gear_handles.insert((index,end),handle.rect);
                                         if handle.drag_started() { self.selected_gear=Some(index); }
                                         if handle.dragged() { if let Some(pos)=handle.interact_pointer_pos() {
                                             let value=(((pos.x-start)/width) as f64*self.max_rpm).clamp(0.0,self.max_rpm).round();
@@ -374,7 +385,7 @@ impl Curve {
                             ui.horizontal(|ui| {
                                 ui.label(key);
                                 if let Some(values) = range {
-                                    for value in values { if ui.add(egui::DragValue::new(value).speed(1.0)).changed() { gear.changed=true; } }
+                                    for value in values { if ui.add(egui::DragValue::new(value).speed(1.0).max_decimals(0)).changed() { gear.changed=true; } }
                                     if key=="SpeedRange" { ui.label("km/h"); }
                                 } else if ui.button(crate::i18n::text("Renseigner la plage")).clicked() {
                                     *range = Some(if key=="RPMRange" { [0.0,self.required_rpm.max(1.0)] } else { [0.0,20.0] }); gear.changed=true;
@@ -406,7 +417,7 @@ impl Curve {
                         }
                     });
                 let largest_rpm = self.points.iter().map(|p| p.rpm).filter(|v| v.is_finite()).fold(0.0, f64::max);
-                self.max_rpm = self.max_rpm.max(largest_rpm * 1.1).max(self.gears.iter().filter_map(|g|g.rpm).map(|r|r[1]).filter(|v|v.is_finite()).fold(0.0,f64::max)*1.1);
+                if !ui.input(|i|i.pointer.primary_down()) { self.max_rpm = self.max_rpm.max(largest_rpm * 1.1).max(self.gears.iter().filter_map(|g|g.rpm).map(|r|r[1]).filter(|v|v.is_finite()).fold(0.0,f64::max)*1.1); }
                 if ui.button(crate::i18n::text("Ajouter un point")).clicked() {
                     let mut number = self.points.len() + 1;
                     while self
@@ -446,6 +457,53 @@ impl Curve {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gear_endpoint_drag_updates_range_without_zooming_axis_during_gesture() {
+        let doc=Document::parse("MaxRPM: 5000\nGear_2{\nRPMRange: 800 3000\nSpeedRange: 0 20\n}\nPoint_0{\nRPMPower: 0 0\n}\nPoint_1{\nRPMPower: 5000 1\n}\n").unwrap();
+        let mut curve = Curve::new("engine_test.dynx".into(), &doc).unwrap();
+        let ctx = egui::Context::default();
+        let frame = |curve: &mut Curve, events| {
+            let mut output = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1300.0, 1000.0),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    curve.show(ui.ctx());
+                },
+            );
+            output.textures_delta.clear();
+        };
+        for _ in 0..3 {
+            frame(&mut curve, vec![]);
+        }
+        let end = curve.gear_handles[&(0, 1)].center();
+        let axis = curve.max_rpm;
+        let pointer = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(
+            &mut curve,
+            vec![egui::Event::PointerMoved(end), pointer(end, true)],
+        );
+        let moved = end + egui::vec2(40.0, 0.0);
+        frame(&mut curve, vec![egui::Event::PointerMoved(moved)]);
+        for _ in 0..3 {
+            frame(&mut curve, vec![]);
+            assert_eq!(curve.max_rpm, axis);
+        }
+        frame(&mut curve, vec![pointer(moved, false)]);
+        assert!(curve.gears[0].changed);
+        assert!(curve.gears[0].rpm.unwrap()[1] > 3000.0);
+        assert!(curve.apply().unwrap().source().contains("SpeedRange: 0 20"));
+    }
     #[test]
     fn gears_use_rpm_ranges_and_preserve_reverse_speeds_and_configuration() {
         let source = "MaxRPM: 5000\nGear_10{\nRPMRange: 900 5500\nSpeedRange: 90 200\n}\nGear_0{\nRPMRange: 800 5000\nSpeedRange: 0 -30\n}\nGear_2{\nRPMRange: invalid\nSpeedRange: 0 20\n}\nPoint_1{\nRPMPower: 0 0\n}\nPoint_2{\nRPMPower: 5500 1\n}\n";

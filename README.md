@@ -20,7 +20,9 @@ Les [releases](https://github.com/Florent-Marc/cpm/releases) proposent un instal
 - Import de dossiers de packs et d'archives ZIP, DNXPACK ou RAR non chiffrées.
 - Sauvegarde automatique des brouillons et récupération d’une copie après fermeture ou plantage.
 - Arbre de scène avec recherche, sièges et collisions ; création de boîtes ajustées à la pièce sélectionnée.
-- Courbe moteur éditable avec plages des rapports de boîte, et écoute des sons du pack.
+- Courbe moteur et rapports de boîte éditables graphiquement ; écoute des sons et simulation sonore par RPM, intérieur/extérieur.
+- Placement 3D des roues, sièges et volants avec Position explicite, sans rechargement du modèle pendant le geste.
+- Tableau de bord du pack : erreurs cliquables, poids des modèles et fichiers sans référence détectée à vérifier.
 - Navigation par catégories et sections, recherche dans le pack et historique annuler/rétablir par fichier.
 - Champs adaptés aux types, descriptions au survol, diagnostic cliquable des paramètres et références.
 - Ajout, modification et suppression de paramètres ; signalement des champs

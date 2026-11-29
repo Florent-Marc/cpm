@@ -7,7 +7,10 @@ Notes pour la prochaine publication ; les exécutables 0.3.0 ne contiennent pas 
 - Arbre de scène avec recherche, visibilité des pièces/roues/collisions et repères des sièges.
 - Création d’une collision ajustée à la pièce sélectionnée, annulable avec Ctrl+Z.
 - Courbe moteur éditable par glisser-déposer ou valeurs numériques.
-- Rapports Gear_N affichés sur le graphique avec RPMRange et SpeedRange, sélection et mise en évidence de la plage RPM.
+- Rapports Gear_N éditables sur le graphique : déplacement des extrémités RPM et modification des RPMRange/SpeedRange avant application.
+- Placement direct des roues, sièges et volants avec Position explicite, avec prévisualisation du geste et annulation.
+- Tableau de bord : erreurs cliquables, modèles les plus lourds et ressources sans référence détectée à vérifier.
+- Simulation sonore par RPM, intérieur/extérieur, PitchRange et transitions entre plages ; écoute approximative sans Minecraft ni addons.
 - Lecteur des sons du pack : lecture, pause, arrêt, volume, hauteur/vitesse et boucle.
 - Diagnostic des références Sound absentes et retour à leur configuration.
 
