@@ -7,6 +7,7 @@ mod autosave;
 mod bulk;
 mod creation;
 mod editor;
+mod engine_curve;
 mod export_dialog;
 mod i18n;
 mod model_browser;
@@ -92,6 +93,7 @@ struct CpmApp {
     catalog: std::sync::Arc<cpm_core::ParameterCatalog>,
     properties_editor: Option<properties_editor::PropertiesEditor>,
     editor: Option<Editor>,
+    engine_curve: Option<engine_curve::Curve>,
     pack: Option<Pack>,
     cached: BTreeMap<usize, Editor>,
     selected_config: Option<usize>,
@@ -670,7 +672,8 @@ impl CpmApp {
         if self.openmps.open || self.openmps.busy() {
             return true;
         }
-        self.report.is_some()
+        self.engine_curve.is_some()
+            || self.report.is_some()
             || self.bulk.is_some()
             || self.export_dialog.is_some()
             || self.properties_editor.is_some()
@@ -856,7 +859,8 @@ impl CpmApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.confirm_close = true;
         }
-        if self.export_dialog.is_some()
+        if self.engine_curve.is_some()
+            || self.export_dialog.is_some()
             || self.properties_editor.is_some()
             || self.creation.is_some()
             || self.manager.is_some()
@@ -1292,6 +1296,22 @@ impl CpmApp {
                 };
                 ui.heading(config_name(&path))
                     .on_hover_text(crate::i18n::text(path.display().to_string()));
+                if (path.file_name().is_some_and(|n| {
+                    n.to_string_lossy()
+                        .to_ascii_lowercase()
+                        .starts_with("engine_")
+                }) || editor
+                    .document
+                    .properties()
+                    .iter()
+                    .any(|p| p.key == "RPMPower"))
+                    && ui.button(i18n::text("Courbe moteur")).clicked()
+                {
+                    match engine_curve::Curve::new(path.clone(), &editor.document) {
+                        Ok(curve) => self.engine_curve = Some(curve),
+                        Err(e) => self.error = Some(e),
+                    }
+                }
                 let request =
                     cpm_core::ObjRequest::resolve(self.pack.as_ref(), &path, &editor.document);
                 let hint = if self.gl.is_none() {
@@ -1586,6 +1606,23 @@ impl CpmApp {
                     Ok(request) => preview.refresh(request, &ctx),
                     Err(error) => preview.fail(error),
                 }
+            }
+        }
+        if let Some(mut curve) = self.engine_curve.take() {
+            let (keep, document) = curve.show(&ctx);
+            if let Some(document) = document {
+                if let Some(editor) = self
+                    .editor
+                    .as_mut()
+                    .filter(|e| e.path == curve.path && e.document.source() == curve.expected)
+                {
+                    editor.replace_document(document);
+                    self.status = "Courbe moteur appliquée · Ctrl+Z pour annuler".into();
+                } else {
+                    self.error = Some("Configuration modifiée ; rouvrir la courbe moteur".into());
+                }
+            } else if keep {
+                self.engine_curve = Some(curve);
             }
         }
         if let Some(mut preview) = self.preview.take() {

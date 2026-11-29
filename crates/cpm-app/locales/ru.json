@@ -657,5 +657,14 @@
   "Créer une collision sur la pièce": "Создать коллизию по детали",
   "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Добавляет коробку по границам выбранной детали. Ctrl+Z — отмена.",
   "Collision créée · Ctrl+Z pour annuler": "Коллизия создана · Ctrl+Z — отмена",
-  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Конфигурация изменена; обновите предпросмотр перед созданием коллизии"
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Конфигурация изменена; обновите предпросмотр перед созданием коллизии",
+  "Courbe moteur": "Кривая двигателя",
+  "Glisser les points ou saisir RPM et RPMPower ci-dessous.": "Перетаскивайте точки или введите RPM и RPMPower ниже.",
+  "Ajouter un point": "Добавить точку",
+  "Les RPM doivent être croissants et les valeurs positives ou nulles": "RPM должны возрастать, значения не могут быть отрицательными",
+  "Courbe moteur appliquée · Ctrl+Z pour annuler": "Кривая двигателя применена · Ctrl+Z — отмена",
+  "Configuration modifiée ; rouvrir la courbe moteur": "Конфигурация изменена; откройте кривую двигателя заново",
+  "RPMPower invalide : {}": "Недопустимое значение RPMPower: {}",
+  "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "RPM должны возрастать, RPMPower должен быть от 0 до 1",
+  "Le dernier point doit atteindre MaxRPM": "Последняя точка должна достигать MaxRPM"
 }

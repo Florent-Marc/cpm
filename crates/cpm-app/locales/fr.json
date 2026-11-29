@@ -657,5 +657,14 @@
   "Créer une collision sur la pièce": "Créer une collision sur la pièce",
   "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.",
   "Collision créée · Ctrl+Z pour annuler": "Collision créée · Ctrl+Z pour annuler",
-  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration modifiée ; actualiser l’aperçu avant de créer la collision"
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration modifiée ; actualiser l’aperçu avant de créer la collision",
+  "Courbe moteur": "Courbe moteur",
+  "Glisser les points ou saisir RPM et RPMPower ci-dessous.": "Glisser les points ou saisir RPM et RPMPower ci-dessous.",
+  "Ajouter un point": "Ajouter un point",
+  "Les RPM doivent être croissants et les valeurs positives ou nulles": "Les RPM doivent être croissants et les valeurs positives ou nulles",
+  "Courbe moteur appliquée · Ctrl+Z pour annuler": "Courbe moteur appliquée · Ctrl+Z pour annuler",
+  "Configuration modifiée ; rouvrir la courbe moteur": "Configuration modifiée ; rouvrir la courbe moteur",
+  "RPMPower invalide : {}": "RPMPower invalide : {}",
+  "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "Les RPM doivent être croissants et RPMPower compris entre 0 et 1",
+  "Le dernier point doit atteindre MaxRPM": "Le dernier point doit atteindre MaxRPM"
 }

@@ -657,5 +657,14 @@
   "Créer une collision sur la pièce": "Create collision from part",
   "Ajoute une boîte ajustée aux limites de la pièce sélectionnée. Ctrl+Z pour annuler.": "Adds a box fitted to the selected part bounds. Ctrl+Z to undo.",
   "Collision créée · Ctrl+Z pour annuler": "Collision created · Ctrl+Z to undo",
-  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration changed; refresh the preview before creating a collision"
+  "Configuration modifiée ; actualiser l’aperçu avant de créer la collision": "Configuration changed; refresh the preview before creating a collision",
+  "Courbe moteur": "Engine curve",
+  "Glisser les points ou saisir RPM et RPMPower ci-dessous.": "Drag points or enter RPM and RPMPower below.",
+  "Ajouter un point": "Add point",
+  "Les RPM doivent être croissants et les valeurs positives ou nulles": "RPM must increase and values must be non-negative",
+  "Courbe moteur appliquée · Ctrl+Z pour annuler": "Engine curve applied · Ctrl+Z to undo",
+  "Configuration modifiée ; rouvrir la courbe moteur": "Configuration changed; reopen the engine curve",
+  "RPMPower invalide : {}": "Invalid RPMPower: {}",
+  "Les RPM doivent être croissants et RPMPower compris entre 0 et 1": "RPM must increase and RPMPower must be between 0 and 1",
+  "Le dernier point doit atteindre MaxRPM": "The last point must reach MaxRPM"
 }
