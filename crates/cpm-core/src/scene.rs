@@ -424,7 +424,8 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
         }
         let mut starts_on;
         let mut blink_ticks = Vec::new();
-        if let Some(raw_ticks) = value(&request.document, Some(light_section), "BlinkSequenceTicks") {
+        if let Some(raw_ticks) = value(&request.document, Some(light_section), "BlinkSequenceTicks")
+        {
             let parsed = raw_ticks
                 .split(|c: char| c.is_whitespace() || c == ',')
                 .filter(|token| !token.is_empty())
