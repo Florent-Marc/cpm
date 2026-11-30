@@ -422,7 +422,7 @@ fn light_materials(scene: &mut ObjMesh, request: &ObjRequest) {
             warnings.push(format!("{} : texture d’état allumé absente", info.name));
             continue;
         }
-        let mut starts_on = false;
+        let mut starts_on;
         let mut blink_ticks = Vec::new();
         if let Some(raw_ticks) = value(&request.document, Some(light_section), "BlinkSequenceTicks") {
             let parsed = raw_ticks

@@ -307,7 +307,7 @@ impl Preview {
         });
         ui.add_enabled_ui(self.interactive, |ui| self.gizmo.toolbar(ui));
         if self.show_lights && self.has_animated_lights {
-            ctx.request_repaint_after(Duration::from_millis(50));
+            ui.ctx().request_repaint_after(Duration::from_millis(50));
         }
         ui.small("Clic : sélectionner · Glisser hors poignées : tourner · Molette : zoomer · Bouton droit : déplacer");
 
@@ -732,7 +732,7 @@ fn active_light_material(batch: &DrawBatch, elapsed_ticks: u64) -> Option<DrawMa
     }
     let phase = elapsed_ticks % cycle;
     let mut on = batch.light_starts_on;
-    let mut on_segments = if on { 1 } else { 0 };
+    let mut on_segments: usize = if on { 1 } else { 0 };
     for &tick in &batch.blink_ticks {
         // The final tick closes the cycle; the next cycle begins in its initial state.
         if tick >= cycle {
@@ -1065,6 +1065,11 @@ impl GpuMesh {
             );
             gl.depth_mask(false);
             for batch in transparent {
+                let material = if show_lights {
+                    active_light_material(batch, light_elapsed_ticks)
+                } else {
+                    None
+                };
                 self.draw(
                     gl,
                     batch,
