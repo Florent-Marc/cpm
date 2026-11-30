@@ -953,19 +953,21 @@ impl GpuMesh {
                         light_materials: batch
                             .light_materials
                             .iter()
-                            .map(|index| index.and_then(|i| mesh.materials.get(i)).map(|material| {
-                                DrawMaterial {
-                                    color: material.diffuse,
-                                    texture: material.texture.filter(|_| batch.has_uv),
-                                    transparent: material.diffuse[3] < 0.999
-                                        || batch.has_uv
-                                            && material.texture.is_some_and(|i| {
-                                                mesh.textures
-                                                    .get(i)
-                                                    .is_some_and(|t| t.has_alpha)
-                                            }),
-                                }
-                            }))
+                            .map(|index| {
+                                index.and_then(|i| mesh.materials.get(i)).map(|material| {
+                                    DrawMaterial {
+                                        color: material.diffuse,
+                                        texture: material.texture.filter(|_| batch.has_uv),
+                                        transparent: material.diffuse[3] < 0.999
+                                            || batch.has_uv
+                                                && material.texture.is_some_and(|i| {
+                                                    mesh.textures
+                                                        .get(i)
+                                                        .is_some_and(|t| t.has_alpha)
+                                                }),
+                                    }
+                                })
+                            })
                             .collect(),
                         blink_ticks: batch.blink_ticks.clone(),
                         light_starts_on: batch.light_starts_on,
